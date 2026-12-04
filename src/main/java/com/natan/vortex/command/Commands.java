@@ -100,7 +100,10 @@ public final class Commands {
                 if (set.isEmpty()) { Chat.error("Unknown block '" + a[1] + "'"); return; }
                 nav.start(new com.natan.vortex.nav.process.FindProcess(set, a[1]));
             }
-            case "surface", "up" -> nav.start(new com.natan.vortex.nav.process.SimpleGoalProcess("Surface", new Goal.Surface()));
+            case "surface", "up" -> {
+                if (mc.level.dimension() == net.minecraft.world.level.Level.NETHER) { Chat.error("No surface in the Nether."); return; }
+                nav.start(new com.natan.vortex.nav.process.SimpleGoalProcess("Surface", new Goal.Surface()));
+            }
             case "flee", "run" -> {
                 int dist = a.length > 1 ? Integer.parseInt(a[1]) : 50;
                 var p = mc.player.blockPosition();
@@ -301,6 +304,7 @@ public final class Commands {
                 if (m != null) { m.toggle(); Chat.info(m.name + (m.isEnabled() ? " §aON" : " §cOFF")); }
             }
             case "bind" -> bind(a);
+            case "set" -> setCmd(a);
             case "preset", "config" -> preset(a);
             case "friend", "f" -> {
                 if (a.length < 2 || a[1].equalsIgnoreCase("list")) { Chat.info("Friends: " + (com.natan.vortex.util.Friends.all().isEmpty() ? "none" : String.join(", ", com.natan.vortex.util.Friends.all()))); }
@@ -352,7 +356,7 @@ public final class Commands {
         Chat.info("§lBuild§r: .schem / .litematic <name> | .build | .sel1 / .sel2 | .fill / .walls / .shell / .sphere <block> | .replace <a> <b> | .clear | .copy / .paste");
         Chat.info("§lTeleport§r: .vclip <n> | .hclip <n> | .tp <x> <y> <z> | .fly <x> <y> <z>  (and ClickTP: Left Alt + right click)");
         Chat.info("§lWaypoints§r: .wp add <name> | .wp del <name> | .wp list   (death point is saved automatically)");
-        Chat.info("§lClient§r: .toggle <module> | .bind <module> <key|none> | .preset save|load|list <name> | .panic | .modules");
+        Chat.info("§lClient§r: .toggle <module> | .bind <module> <key|none> | .set <module> <setting> <value> | .preset save|load|list <name> | .panic | .modules");
     }
 
     /** Builds a single chainable task; returns null if the verb can't be chained. */
@@ -493,6 +497,47 @@ public final class Commands {
         for (Module m : VortexClient.modules.all()) if (m.name.equalsIgnoreCase(a[idx])) return m;
         Chat.error("No module '" + a[idx] + "'. Type .modules");
         return null;
+    }
+
+    /** .set <module> <setting> <value>; setting names may contain spaces (or be typed without them). */
+    private static void setCmd(String[] a) {
+        if (a.length < 4) { Chat.error("Usage: .set <module> <setting> <value>"); return; }
+        Module m = find(a, 1);
+        if (m == null) return;
+        String want = String.join("", Arrays.copyOfRange(a, 2, a.length - 1));
+        String val = a[a.length - 1];
+        com.natan.vortex.setting.Setting<?> target = null;
+        for (var st : m.settings) if (st.name.replace(" ", "").equalsIgnoreCase(want)) { target = st; break; }
+        if (target == null) {
+            StringBuilder names = new StringBuilder();
+            for (var st : m.settings) names.append(names.length() > 0 ? ", " : "").append(st.name);
+            Chat.error("No setting '" + want + "' in " + m.name + ". Settings: " + names);
+            return;
+        }
+        try {
+            if (target instanceof com.natan.vortex.setting.NumberSetting) {
+                target.fromJson(new com.google.gson.JsonPrimitive(Double.parseDouble(val)));
+            } else if (target instanceof com.natan.vortex.setting.BoolSetting) {
+                String v = val.toLowerCase();
+                boolean b;
+                if (v.equals("on") || v.equals("true") || v.equals("yes") || v.equals("1")) b = true;
+                else if (v.equals("off") || v.equals("false") || v.equals("no") || v.equals("0")) b = false;
+                else { Chat.error("Use on/off for " + target.name); return; }
+                target.fromJson(new com.google.gson.JsonPrimitive(b));
+            } else {
+                Object before = target.get();
+                target.fromJson(new com.google.gson.JsonPrimitive(val));
+                if (java.util.Objects.equals(before, target.get()) && !String.valueOf(before).equalsIgnoreCase(val)) {
+                    Chat.error("Invalid value '" + val + "' for " + target.name);
+                    return;
+                }
+            }
+        } catch (NumberFormatException ex) {
+            Chat.error("'" + val + "' is not a number");
+            return;
+        }
+        VortexClient.config.save();
+        Chat.info(m.name + " " + target.name + " = " + target.get());
     }
 
     private static void bind(String[] a) {

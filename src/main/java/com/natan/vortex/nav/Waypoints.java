@@ -83,7 +83,7 @@ public final class Waypoints {
     private void save() {
         try {
             Files.createDirectories(file.getParent());
-            Files.writeString(file, GSON.toJson(data));
+            com.natan.vortex.config.ConfigManager.writeAtomic(file, GSON.toJson(data));
         } catch (Exception e) {
             VortexClient.LOG.error("Failed to save waypoints", e);
         }

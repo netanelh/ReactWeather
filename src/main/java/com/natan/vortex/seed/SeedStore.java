@@ -36,6 +36,6 @@ public final class SeedStore {
     public static void set(String s, Long seed) {
         if (s == null) return;
         if (seed == null) map().remove(s); else map().put(s, seed);
-        try { Files.writeString(file(), new Gson().toJson(map())); } catch (Exception ignored) {}
+        try { com.natan.vortex.config.ConfigManager.writeAtomic(file(), new Gson().toJson(map())); } catch (Exception ignored) {}
     }
 }

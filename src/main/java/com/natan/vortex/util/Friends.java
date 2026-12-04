@@ -31,6 +31,6 @@ public final class Friends {
     public static boolean remove(String n) { boolean r = names.remove(n); save(); return r; }
 
     private static void save() {
-        try { Files.createDirectories(FILE.getParent()); Files.writeString(FILE, new Gson().toJson(names)); } catch (Exception ignored) {}
+        try { Files.createDirectories(FILE.getParent()); com.natan.vortex.config.ConfigManager.writeAtomic(FILE, new Gson().toJson(names)); } catch (Exception ignored) {}
     }
 }

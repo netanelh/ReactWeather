@@ -26,6 +26,13 @@ public abstract class LocalPlayerMixin {
         return VortexClient.modules.get(com.natan.vortex.module.movement.Sprint.class).omniActive();
     }
 
+    /** Sprint Omni (26.2): the stop-sprint forward check is inline in aiStep. */
+    @ModifyExpressionValue(method = "aiStep", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/ClientInput;hasForwardImpulse()Z"))
+    private boolean vortex$omniSprintAiStep(boolean original) {
+        if (original || VortexClient.modules == null) return original;
+        return VortexClient.modules.get(com.natan.vortex.module.movement.Sprint.class).omniActive();
+    }
+
     /** Rotations module: movement packets carry the latest silent aura/scaffold look instead of snapping back. */
     @Inject(method = "sendPosition", at = @At("HEAD"))
     private void vortex$rotHead(org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {

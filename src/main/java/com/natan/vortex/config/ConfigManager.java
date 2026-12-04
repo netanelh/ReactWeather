@@ -51,15 +51,25 @@ public class ConfigManager {
             root.add("panels", ClickGuiScreen.savePanels());
             Files.createDirectories(file.getParent());
             // write to a temp file and swap it in, so a crash mid-save can't leave a truncated config
-            Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
-            Files.writeString(tmp, GSON.toJson(root));
-            try {
-                Files.move(tmp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
-            } catch (java.nio.file.AtomicMoveNotSupportedException ex) {
-                Files.move(tmp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-            }
+            writeAtomic(file, GSON.toJson(root));
         } catch (Exception e) {
             VortexClient.LOG.error("Failed to save config", e);
+        }
+    }
+
+    /** Writes text to a temp file and swaps it in, so a crash mid-save never leaves a truncated file. */
+    public static void writeAtomic(Path file, String text) throws java.io.IOException {
+        writeAtomic(file, text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    public static void writeAtomic(Path file, byte[] data) throws java.io.IOException {
+        if (file.getParent() != null) Files.createDirectories(file.getParent());
+        Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
+        Files.write(tmp, data);
+        try {
+            Files.move(tmp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+        } catch (java.nio.file.AtomicMoveNotSupportedException ex) {
+            Files.move(tmp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         }
     }
 

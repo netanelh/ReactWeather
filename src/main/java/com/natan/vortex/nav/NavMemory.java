@@ -152,7 +152,8 @@ public final class NavMemory {
         try {
             Path f = file();
             Files.createDirectories(f.getParent());
-            try (DataOutputStream out = new DataOutputStream(new java.io.BufferedOutputStream(Files.newOutputStream(f)))) {
+            java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
+            try (DataOutputStream out = new DataOutputStream(buf)) {
                 out.writeInt(MAGIC);
                 out.writeInt(chunks.size());
                 for (var e : chunks.entrySet()) {
@@ -161,6 +162,7 @@ public final class NavMemory {
                     for (long l : e.getValue().danger) out.writeLong(l);
                 }
             }
+            com.natan.vortex.config.ConfigManager.writeAtomic(f, buf.toByteArray());
             dirty = false;
         } catch (Exception e) { VortexClient.LOG.warn("Could not save nav memory", e); }
     }

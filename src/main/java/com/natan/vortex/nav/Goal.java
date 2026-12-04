@@ -90,7 +90,8 @@ public interface Goal {
     record Surface() implements Goal {
         public boolean isGoal(int px, int py, int pz) {
             var mc = net.minecraft.client.Minecraft.getInstance();
-            return mc.level.canSeeSky(new BlockPos(px, py, pz));
+            // Heightmap test: works in every dimension and avoids light-engine reads off the main thread.
+            return py >= mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, px, pz);
         }
         public double heuristic(int px, int py, int pz) {
             var mc = net.minecraft.client.Minecraft.getInstance();

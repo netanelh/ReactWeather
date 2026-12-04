@@ -97,7 +97,7 @@ public final class ChestMemory {
 
     private void save() {
         if (key.isEmpty()) return;
-        try { Files.createDirectories(file().getParent()); Files.writeString(file(), GSON.toJson(chests)); }
+        try { Files.createDirectories(file().getParent()); com.natan.vortex.config.ConfigManager.writeAtomic(file(), GSON.toJson(chests)); }
         catch (Exception e) { VortexClient.LOG.warn("Could not save chest memory", e); }
     }
 }

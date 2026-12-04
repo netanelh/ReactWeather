@@ -40,6 +40,7 @@ public final class HudRenderer {
         VortexClient.modules.get(com.natan.vortex.module.render.LogoutSpots.class).renderMarkers(g);
         VortexClient.modules.get(com.natan.vortex.module.render.WaypointMarkers.class).renderMarkers(g);
         VortexClient.modules.get(com.natan.vortex.module.render.Breadcrumbs.class).renderTrail(g);
+        VortexClient.modules.get(com.natan.vortex.module.render.LightLevels.class).renderSpots(g);
         if (!hud.isEnabled()) return;
 
         int by = h - 11;

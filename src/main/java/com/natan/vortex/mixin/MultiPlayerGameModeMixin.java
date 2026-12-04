@@ -36,6 +36,13 @@ public abstract class MultiPlayerGameModeMixin {
         VortexClient.modules.get(com.natan.vortex.module.combat.SuperKnockback.class).afterAttack();
     }
 
+    /** Session HUD: count blocks we break. */
+    @Inject(method = "destroyBlock", at = @At("HEAD"))
+    private void vortex$countBroken(BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
+        if (VortexClient.modules == null) return;
+        com.natan.vortex.module.render.SessionHud.onBlockBroken();
+    }
+
     /** Remember which block we right-clicked (ChestMemory uses it to know which chest a screen belongs to). */
     @Inject(method = "useItemOn", at = @At("HEAD"))
     private void vortex$useItemOn(net.minecraft.client.player.LocalPlayer player, net.minecraft.world.InteractionHand hand,

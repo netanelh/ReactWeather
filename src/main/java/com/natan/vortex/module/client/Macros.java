@@ -37,7 +37,7 @@ public class Macros extends Module {
     private static void save() {
         Map<String, String> out = new LinkedHashMap<>();
         binds.forEach((k, v) -> out.put(k.toString(), v));
-        try { Files.writeString(file(), new Gson().toJson(out)); } catch (Exception ignored) {}
+        try { com.natan.vortex.config.ConfigManager.writeAtomic(file(), new Gson().toJson(out)); } catch (Exception ignored) {}
     }
 
     @Override

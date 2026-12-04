@@ -29,21 +29,24 @@ public class Mlg extends Module {
                 int empty = Inv.findHotbar(s -> s.is(Items.BUCKET));
                 if (empty != -1) { Inv.select(empty); Rotations.sendSilent(p.getYRot(), 90); mc.gameMode.useItem(p, InteractionHand.MAIN_HAND); }
                 if (prevSlot != -1) Inv.select(prevSlot);
+                prevSlot = -1;
                 pickupIn = -1;
             }
             return;
         }
         if (p.fallDistance < minFall.d() || p.onGround() || p.isFallFlying() || p.isInWater()) return;
-        Vec3 from = p.position(), to = from.add(0, Math.min(-3, p.getDeltaMovement().y * 3), 0);
-        BlockHitResult hit = mc.level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, p));
+        // Only fire once the ground is actually within bucket reach, otherwise the click hits nothing.
+        Vec3 eye = p.getEyePosition();
+        double reach = p.blockInteractionRange() - 0.5;
+        BlockHitResult hit = mc.level.clip(new ClipContext(eye, eye.add(0, -reach, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, p));
         if (hit.getType() != HitResult.Type.BLOCK) return;
         int slot = Inv.findHotbar(s -> s.is(Items.WATER_BUCKET));
         if (slot == -1) return;
-        prevSlot = Inv.selected();
+        if (prevSlot == -1) prevSlot = Inv.selected();
         Inv.select(slot);
         p.setXRot(90);
         Rotations.sendSilent(p.getYRot(), 90);
-        mc.gameMode.useItem(p, InteractionHand.MAIN_HAND);
-        pickupIn = 6;
+        // Lock out further attempts only if the bucket was really used; otherwise retry next tick.
+        if (mc.gameMode.useItem(p, InteractionHand.MAIN_HAND).consumesAction()) pickupIn = 6;
     }
 }

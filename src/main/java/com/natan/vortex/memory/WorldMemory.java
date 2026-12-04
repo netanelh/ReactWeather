@@ -80,6 +80,8 @@ public final class WorldMemory {
 
         if (discoverTimer-- <= 0) {
             discoverTimer = 40;
+            // forget chunks that unloaded, so revisiting them rescans and refreshes stale entries
+            scannedChunks.removeIf(ck -> !mc.level.getChunkSource().hasChunk((int) (ck >> 32), (int) (long) ck));
             int view = mc.options.renderDistance().get() + 1;
             int cx = mc.player.getBlockX() >> 4, cz = mc.player.getBlockZ() >> 4;
             for (int x = cx - view; x <= cx + view; x++) for (int z = cz - view; z <= cz + view; z++) {
@@ -156,7 +158,7 @@ public final class WorldMemory {
         if (!dirty || key.isEmpty()) return;
         try {
             Files.createDirectories(file().getParent());
-            Files.writeString(file(), GSON.toJson(data));
+            com.natan.vortex.config.ConfigManager.writeAtomic(file(), GSON.toJson(data));
             dirty = false;
         } catch (Exception e) { VortexClient.LOG.warn("Could not save world memory", e); }
     }

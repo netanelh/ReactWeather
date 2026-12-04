@@ -51,6 +51,11 @@ final class HudElements {
             String game = String.format("%02d:%02d", t / 1000, (t % 1000) * 60 / 1000);
             lines.add(new String[]{"Time ", LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")) + "  §7day " + (mc.level.getGameTime() / 24000) + " " + game});
         }
+        if (m.isActive(SessionHud.class)) {
+            SessionHud sh = m.get(SessionHud.class);
+            lines.add(new String[]{"Session ", sh.line1()});
+            lines.add(new String[]{"Stats ", sh.line2()});
+        }
         if (m.isActive(Compass.class)) {
             float yaw = ((mc.player.getYRot() % 360) + 360) % 360;
             String[] dirs = {"S", "SW", "W", "NW", "N", "NE", "E", "SE"};
