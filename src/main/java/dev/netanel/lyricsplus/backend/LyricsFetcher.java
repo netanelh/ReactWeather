@@ -72,12 +72,14 @@ public final class LyricsFetcher {
             String yTitle = ctitle.substring(ydash + 3).trim();
             if (!yArtist.isEmpty() && !yTitle.isEmpty()) exacts.add(new String[]{yArtist, yTitle, null});
         }
-        for (String[] ex : exacts) {
+        for (int ei = 0; ei < exacts.size(); ei++) {
+        String[] ex = exacts.get(ei);
         if (cancelled.getAsBoolean()) {
             return Result.FAILED;
         }
         try {
-            JsonObject exact = getObject(exactUrl(ex[0], ex[1], ex[2], durationSec));
+            JsonObject exact = getObject(exactUrl(ex[0], ex[1], ex[2],
+                    ei == 0 ? durationSec : 0)) // a video's length rarely matches the song's;
             if (exact != null) {
                 if (exact.has("instrumental") && !exact.get("instrumental").isJsonNull()
                         && exact.get("instrumental").getAsBoolean()) {
@@ -241,7 +243,9 @@ public final class LyricsFetcher {
     static String cleanTitle(String title) {
         String t = title;
         t = t.replaceAll("(?i)[(\\[](feat\\.?|ft\\.?|with|prod\\.?|מארח|מארחת|מארחים|בהשתתפות)[^)\\]]*[)\\]]", "");
-        t = t.replaceAll("(?i)[(\\[][^)\\]]*(official|video|audio|lyric|lyrics|visualizer|clip|hd|4k|hq|live|remaster|mv|m/v|קליפ|רשמי|מילים|לייב|הופעה|אודיו)[^)\\]]*[)\\]]", "");
+        // Whole words only, so "(Alive)" or "(Deliver Me)" stay part of the title.
+        t = t.replaceAll("(?i)[(\\[][^)\\]]*\\b(official|video|audio|lyrics?|visuali[sz]er|clip|hd|4k|hq|live|remaster\\w*|mv|m/v)\\b[^)\\]]*[)\\]]", "");
+        t = t.replaceAll("[(\\[][^)\\]]*(קליפ|רשמי|מילים|לייב|הופעה|אודיו)[^)\\]]*[)\\]]", "");
         t = t.replaceAll("(?i)\\s+-\\s+[^-]*(remaster|version|edit|mix)[^-]*$", "");
         t = t.replaceAll("(?i)\\b(official (music )?video|official audio|lyric video|lyrics|hd|4k)\\b", "");
         t = t.replaceAll("(?i)\\s+(feat\\.?|ft\\.?)\\s+.*$", "");

@@ -68,6 +68,9 @@ public final class AlbumArt {
         }
         WORKER.submit(() -> {
             try {
+                if (!key.equals(wantedKey)) {
+                    return; // skipped past this song already
+                }
                 BufferedImage img = fetch(artist, title);
                 if (img == null || !key.equals(wantedKey)) {
                     return;

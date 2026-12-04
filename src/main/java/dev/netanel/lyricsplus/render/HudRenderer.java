@@ -28,8 +28,8 @@ public final class HudRenderer {
 
     public static void render(GuiGraphicsExtractor g, DeltaTracker delta) {
         LyricsConfig cfg = LyricsConfig.get();
-        if (!cfg.enabled) {
-            return;
+        if (!cfg.enabled || Minecraft.getInstance().gui.hud.isHidden()) {
+            return; // F1 hides every lyric
         }
         Snapshot s = LyricsPlusClient.engine().snapshot();
         if (s.status() == Status.NO_PLAYER || s.status() == Status.AD || s.title().isBlank()) {
@@ -225,7 +225,7 @@ public final class HudRenderer {
         Component artist = Component.literal(s.artist()).withStyle(LineFormatter.style(0xAAAAAA, s.artist()));
 
         // Leave room for the album cover on both sides so it never goes off-screen.
-        int avail = Math.max(40, g.guiWidth() - 60 - (cfg.albumArt && AlbumArt.ready() ? 130 : 0));
+        int avail = Math.max(40, g.guiWidth() - 60 - (cfg.albumArt ? 130 : 0));
         float ts = Math.min(2.4f, avail / (float) Math.max(1, font.width(title)));
         float as = Math.min(1.3f, avail / (float) Math.max(1, font.width(artist)));
         int titleW = Math.round(font.width(title) * ts);

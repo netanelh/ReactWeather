@@ -340,7 +340,7 @@ public final class LyricsConfigScreen extends Screen {
         boolean doneHover = inside(mouseX, mouseY, px + 8, dy, SIDEBAR_W - 16, 18);
         g.fill(px + 8, dy, px + SIDEBAR_W - 8, dy + 18, doneHover ? accent : CARD_HOVER);
         g.centeredText(font, Component.translatable("lyricsplus.done"), px + SIDEBAR_W / 2, dy + 5, doneHover ? 0xFF101010 : TEXT);
-        small(g, Component.literal("v2.7"), px + 10, dy - 11, 0xFF55555F);
+        small(g, Component.literal("v2.8"), px + 10, dy - 11, 0xFF55555F);
 
         // content header
         g.pose().pushMatrix();
@@ -967,7 +967,7 @@ public final class LyricsConfigScreen extends Screen {
         }
     }
 
-    /** Three one-click looks. */
+    /** One-click looks, as a 2x2 grid. */
     private final class PresetRow extends Row {
         PresetRow() {
             super("presets");
@@ -975,11 +975,13 @@ public final class LyricsConfigScreen extends Screen {
 
         @Override
         int height() {
-            return 30;
+            return 64;
         }
 
+        private static final int TILE_H = 30;
+
         private int tileW() {
-            return (w - 8) / 3;
+            return (w - 4) / 2;
         }
 
         @Override
@@ -987,13 +989,14 @@ public final class LyricsConfigScreen extends Screen {
             LyricsConfig.Preset[] all = LyricsConfig.Preset.values();
             int tw = tileW();
             for (int i = 0; i < all.length; i++) {
-                int tx = x + i * (tw + 4);
-                boolean th = inside(mx, my, tx, y, tw, height());
-                g.fill(tx, y, tx + tw, y + height(), th ? CARD_HOVER : CARD);
-                g.fill(tx, y, tx + 2, y + height(), accent());
-                g.centeredText(font, Component.translatable("lyricsplus.preset." + low(all[i])), tx + tw / 2, y + 6, TEXT);
+                int tx = x + (i % 2) * (tw + 4);
+                int ty = y + (i / 2) * (TILE_H + 4);
+                boolean th = inside(mx, my, tx, ty, tw, TILE_H);
+                g.fill(tx, ty, tx + tw, ty + TILE_H, th ? CARD_HOVER : CARD);
+                g.fill(tx, ty, tx + 2, ty + TILE_H, accent());
+                g.centeredText(font, Component.translatable("lyricsplus.preset." + low(all[i])), tx + tw / 2, ty + 6, TEXT);
                 g.pose().pushMatrix();
-                g.pose().translate(tx + tw / 2f, y + 18);
+                g.pose().translate(tx + tw / 2f, ty + 18);
                 g.pose().scale(0.7f, 0.7f);
                 g.centeredText(font, Component.translatable("lyricsplus.preset." + low(all[i]) + ".sub"), 0, 0, MUTED);
                 g.pose().popMatrix();
@@ -1005,7 +1008,7 @@ public final class LyricsConfigScreen extends Screen {
             LyricsConfig.Preset[] all = LyricsConfig.Preset.values();
             int tw = tileW();
             for (int i = 0; i < all.length; i++) {
-                if (inside(mx, my, x + i * (tw + 4), y, tw, height())) {
+                if (inside(mx, my, x + (i % 2) * (tw + 4), y + (i / 2) * (TILE_H + 4), tw, TILE_H)) {
                     cfg.apply(all[i]);
                     cfg.save();
                 }

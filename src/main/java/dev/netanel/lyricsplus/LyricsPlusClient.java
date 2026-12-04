@@ -31,6 +31,7 @@ public final class LyricsPlusClient implements ClientModInitializer {
     private static KeyMapping toggleLyrics;
     private static KeyMapping offsetDown;
     private static KeyMapping offsetUp;
+    private static KeyMapping reloadLyrics;
 
     public static LyricsEngine engine() {
         return ENGINE;
@@ -49,6 +50,9 @@ public final class LyricsPlusClient implements ClientModInitializer {
                 "key.lyricsplus.earlier", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_MINUS, category));
         offsetUp = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.lyricsplus.later", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_EQUAL, category));
+        // Not bound by default (no clash with PvP keys); set it in Controls if wanted.
+        reloadLyrics = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.lyricsplus.reload", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
 
         HudElementRegistry.attachElementAfter(
                 VanillaHudElements.CHAT,
@@ -89,6 +93,10 @@ public final class LyricsPlusClient implements ClientModInitializer {
         }
         while (offsetUp.consumeClick()) {
             changeOffset(mc, cfg, 100);
+        }
+        while (reloadLyrics.consumeClick()) {
+            ENGINE.reload();
+            notify(mc, Component.translatable("lyricsplus.msg.reload"));
         }
 
         LyricsEngine.Snapshot snap = ENGINE.snapshot();

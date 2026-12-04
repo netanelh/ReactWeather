@@ -115,7 +115,7 @@ public final class WindowsMediaSession implements AutoCloseable {
         MemorySegment operation = callObjectGetter(session, 7, "TryGetMediaPropertiesAsync");
         MemorySegment properties = MemorySegment.NULL;
         try {
-            properties = (MemorySegment) awaitAsyncResult(operation);
+            properties = (MemorySegment) awaitAsyncResult(operation, 2000); // short: a hung read must not freeze the song for minutes
             requirePointer(properties, "media properties");
             return new String[]{readHString(properties, 6), readHString(properties, 9), readHString(properties, 10)};
         } finally {
@@ -217,7 +217,7 @@ public final class WindowsMediaSession implements AutoCloseable {
     private void acquireManagerAndSession() throws Throwable {
         MemorySegment asyncOperation = callObjectGetter(factory, 6, "RequestAsync");
         try {
-            manager = (MemorySegment) awaitAsyncResult(asyncOperation);
+            manager = (MemorySegment) awaitAsyncResult(asyncOperation, 10000);
             requirePointer(manager, "media manager");
         } finally { releaseComObject(asyncOperation); }
 
@@ -225,10 +225,10 @@ public final class WindowsMediaSession implements AutoCloseable {
         // A null session is valid when no app is publishing a media session.
     }
 
-    private Object awaitAsyncResult(MemorySegment operation) throws Throwable {
+    private Object awaitAsyncResult(MemorySegment operation, long timeoutMs) throws Throwable {
         MemorySegment asyncInfo = queryInterface(operation, UUID.fromString(ASYNC_INFO_IID));
         try {
-            long deadline = System.nanoTime() + 10_000_000_000L;
+            long deadline = System.nanoTime() + timeoutMs * 1_000_000L;
             int status;
             do {
                 status = readInt32Getter(asyncInfo, 7, "IAsyncInfo.Status");

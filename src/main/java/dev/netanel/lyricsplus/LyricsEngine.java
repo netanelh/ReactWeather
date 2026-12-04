@@ -114,6 +114,9 @@ public final class LyricsEngine {
         if (demo) {
             return;
         }
+        synchronized (stateLock) {
+            generation++; // a fetch still running must not put the old result back
+        }
         String k = trackKey;
         synchronized (cache) {
             cache.remove(k);
@@ -163,7 +166,7 @@ public final class LyricsEngine {
             // Nothing playing for a moment (players blink empty at track change), then clear.
             long now = System.currentTimeMillis();
             if (blankSince < 0) blankSince = now;
-            if (now - blankSince > 1000 && !trackKey.isEmpty()) {
+            if (now - blankSince > 1000 && (!trackKey.isEmpty() || status != Status.NO_PLAYER)) {
                 synchronized (stateLock) {
                     trackKey = "";
                     status = Status.NO_PLAYER;

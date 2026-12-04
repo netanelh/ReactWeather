@@ -200,8 +200,10 @@ public final class WorldLyrics {
         float space = font.width(" ") * PX * scale * 1.6f * cfg.wordSpacing;
         float maxRow = Math.max(2.5f, dist(cfg) * 1.3f);
         if (cfg.worldStyle == WorldStyle.BIG) {
-            // One huge word at a time, centered, as wide as the row allows.
+            // One huge word at a time, centered, as wide as the row allows, slightly tilted.
+            java.util.Random rnd = new java.util.Random((s.title() + "#" + s.index()).hashCode());
             for (int i = 0; i < n; i++) {
+                tilts[i] = (float) Math.toRadians((rnd.nextFloat() * 2f - 1f) * 6f);
                 sizes[i] = Math.min(2.4f, maxRow / Math.max(0.01f, font.width(words[i]) * PX * scale));
             }
             return;
@@ -380,14 +382,18 @@ public final class WorldLyrics {
             Piece p = it.next();
             p.age++;
             int t = p.age - p.retiredAge;
-            if (t > RETIRE_TICKS || !cfg.animations) {
+            // "One big word": get out of the way fast so the next word stands alone.
+            boolean fast = cfg.worldStyle == WorldStyle.BIG && p.index >= 0;
+            int dur = fast ? 7 : RETIRE_TICKS;
+            if (t > dur || !cfg.animations) {
                 remove(level, p);
                 it.remove();
                 continue;
             }
-            float k = t / (float) RETIRE_TICKS;
+            float k = t / (float) dur;
             place(p, base, right, cfg);
-            transform(p.entity, wscale(cfg) * p.sizeMul * (1f - 0.4f * k), new Vector3f(0, k * 0.8f * factor(cfg), 0), p.tilt);
+            transform(p.entity, wscale(cfg) * p.sizeMul * (fast ? 1f - 0.5f * k : 1f - 0.4f * k),
+                    new Vector3f(0, k * (fast ? 1.6f : 0.8f) * factor(cfg), 0), p.tilt);
             ((TextDisplayAccessor) p.entity).lyricsplus$setTextOpacity((byte) Math.max(26, Math.round(255 * (1f - k))));
         }
     }

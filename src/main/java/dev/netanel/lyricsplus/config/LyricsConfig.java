@@ -133,7 +133,7 @@ public final class LyricsConfig {
         } catch (Exception e) {
             // Keep a copy so the next save doesn't wipe the player's settings for good.
             try {
-                Files.copy(path(), path().resolveSibling("lyricsplus.json.bak"),
+                if (Files.size(path()) > 0) Files.copy(path(), path().resolveSibling("lyricsplus.json.bak"),
                         java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             } catch (Exception ignored) {
             }
@@ -145,7 +145,15 @@ public final class LyricsConfig {
     public void save() {
         try {
             Files.createDirectories(path().getParent());
-            Files.writeString(path(), GSON.toJson(this), StandardCharsets.UTF_8);
+            // Write a temp file first so a crash mid-save never leaves an empty config.
+            Path tmp = path().resolveSibling("lyricsplus.json.tmp");
+            Files.writeString(tmp, GSON.toJson(this), StandardCharsets.UTF_8);
+            try {
+                Files.move(tmp, path(), java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                        java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            } catch (Exception e) {
+                Files.move(tmp, path(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
         } catch (Exception e) {
             System.err.println("[Lyrics Plus] Could not save config: " + e.getMessage());
         }
@@ -183,7 +191,7 @@ public final class LyricsConfig {
     }
 
     /** One-click looks. Each only changes the fields it cares about. */
-    public enum Preset { SKY_SHOW, KARAOKE, MINIMAL }
+    public enum Preset { SKY_SHOW, BIG_SKY, KARAOKE, MINIMAL }
 
     public void apply(Preset p) {
         enabled = true;
@@ -204,6 +212,27 @@ public final class LyricsConfig {
                 nowPlaying = true;
                 background = false;
                 shadow = true;
+                animations = true;
+            }
+            case BIG_SKY -> {
+                // The "huge words in the sky" look: one giant word at a time.
+                displayMode = DisplayMode.SKY;
+                worldStyle = WorldStyle.BIG;
+                font = FontStyle.BOLD;
+                textColor = 0xFFFFFF;
+                textRainbow = false;
+                highlightColor = 0xFFE066;
+                highlightRainbow = false;
+                albumColors = true;
+                wordColors = WordColors.HIGHLIGHT;
+                wordAnimation = WordAnimation.POP;
+                wordScale = Math.max(wordScale, 1.8f);
+                worldFollow = true;
+                background = false;
+                shadow = true;
+                seeThrough = true;
+                titleCard = true;
+                nowPlaying = true;
                 animations = true;
             }
             case KARAOKE -> {
