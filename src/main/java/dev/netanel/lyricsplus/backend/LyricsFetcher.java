@@ -79,7 +79,7 @@ public final class LyricsFetcher {
         }
         try {
             JsonObject exact = getObject(exactUrl(ex[0], ex[1], ex[2],
-                    ei == 0 ? durationSec : 0)) // a video's length rarely matches the song's;
+                    ei == 0 ? durationSec : 0)); // a video's length rarely matches the song's
             if (exact != null) {
                 if (exact.has("instrumental") && !exact.get("instrumental").isJsonNull()
                         && exact.get("instrumental").getAsBoolean()) {
