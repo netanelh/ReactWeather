@@ -32,7 +32,7 @@
 
 - **Combat:** KillAura (עם Predict), TriggerBot, AimAssist, BowAimbot, AutoClicker, Criticals, Reach, Hitboxes, Velocity, AutoTotem, AutoArmor, AutoWeapon, Surround, AutoTrap, AutoPearl, AutoGap
 - **Movement:** Flight, ElytraFly, BoatFly, Speed, LongJump, Sprint, NoFall, Step, Spider, Jesus, AirJump, HighJump, SafeWalk, Parkour, AutoWalk, Blink
-- **Render:** Fullbright, Xray, ESP, NoWeather, Radar, TargetHUD, DangerAlert
+- **Render:** Fullbright, Xray, ESP, NoWeather, Radar, TargetHUD, DangerAlert, LightLevels, Session
 - **Player:** AutoEat, AutoTool, ChestStealer, AutoRespawn, AntiAFK, AutoFish, FastPlace, FastBreak, AutoReplenish, InvCleaner, AutoMend, MiddleClickPearl
 - **World:** Nuker, Scaffold, AutoFarm
 - **Pathing:** Navigator, AutoMine, FarmBot, Follow, Explore, Tunnel
@@ -45,7 +45,7 @@
 .mine diamond iron [limit 20] [nohome]       .mine ores
 .follow [player]   .explore   .farm [radius]   .tunnel [length] [1x2|2x2|3x3]
 .wp add|del|list <name>       (נקודת מוות נשמרת אוטומטית)
-.toggle <module>  .bind <module> <key>  .preset save|load|list <name>  .panic
+.toggle <module>  .bind <module> <key>  .set <module> <setting> <value>  .preset save|load|list <name>  .panic
 ```
 
 ## אם משהו לא עובד
