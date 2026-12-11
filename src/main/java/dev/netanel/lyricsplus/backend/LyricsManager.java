@@ -9,6 +9,32 @@ import java.util.regex.Pattern;
 /** Parses LRC text: several time tags per line, [offset:N], and enhanced &lt;mm:ss.xx&gt; word tags. */
 public class LyricsManager {
 
+    /**
+     * Removes characters that show up as boxes or misplaced dots in game fonts: invisible
+     * direction marks, zero-width spaces, and Hebrew vowel points (nikud). Hebrew punctuation stays.
+     */
+    public static String clean(String s) {
+        if (s == null) {
+            return "";
+        }
+        StringBuilder b = new StringBuilder(s.length());
+        s.codePoints().forEach(c -> {
+            if (c == 0x00A0 || c == 0x202F) {
+                b.append(' ');
+                return;
+            }
+            if (c == 0x00AD || c == 0xFEFF || (c >= 0x200B && c <= 0x200F)
+                    || (c >= 0x202A && c <= 0x202E) || (c >= 0x2066 && c <= 0x2069)) {
+                return;
+            }
+            if (c >= 0x0591 && c <= 0x05C7 && c != 0x05BE && c != 0x05C0 && c != 0x05C3 && c != 0x05C6) {
+                return;
+            }
+            b.appendCodePoint(c);
+        });
+        return b.toString().replaceAll("\\s{2,}", " ").trim();
+    }
+
     private static final Pattern TIME_TAG = Pattern.compile("^\\[(\\d+):(\\d+)(?:[.:](\\d{1,3}))?\\]");
     private static final Pattern OFFSET_TAG = Pattern.compile("^\\[offset:\\s*([+-]?\\d+)\\s*\\]$", Pattern.CASE_INSENSITIVE);
     private static final Pattern WORD_TAG = Pattern.compile("<\\d+:\\d+(?:[.:]\\d+)?>");
@@ -57,7 +83,7 @@ public class LyricsManager {
             if (stamps.isEmpty()) {
                 continue; // metadata like [ar:..] or plain text
             }
-            String text = WORD_TAG.matcher(line).replaceAll("").replaceAll("\\s{2,}", " ").trim();
+            String text = clean(WORD_TAG.matcher(line).replaceAll(""));
             for (long ts : stamps) {
                 // positive offset = lyrics come earlier
                 lyrics.add(new LyricsLine(Math.max(0, ts - offset), text));

@@ -55,6 +55,14 @@ public final class AlbumArt {
         return dominant;
     }
 
+    /** Tries the cover again if the last attempt for this song did not load one. */
+    public static void retry(String artist, String title) {
+        if (!ready) {
+            wantedKey = "";
+            request(artist, title);
+        }
+    }
+
     public static void request(String artist, String title) {
         String key = artist + "|" + title;
         if (key.equals(wantedKey)) {

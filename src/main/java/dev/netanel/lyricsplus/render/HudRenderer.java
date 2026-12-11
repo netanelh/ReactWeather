@@ -90,16 +90,21 @@ public final class HudRenderer {
 
         List<Component> rows = new ArrayList<>();
         List<Integer> alphas = new ArrayList<>();
+        List<String> raws = new ArrayList<>(); // raw text per row, to right-align Hebrew lines
         if (context && !s.line(-1).isBlank()) {
             rows.add(LineFormatter.plain(s.line(-1), cfg));
             alphas.add(0x80);
+            raws.add(s.line(-1));
         }
         int currentRow = rows.size();
         rows.add(current);
         alphas.add(0xFF);
+        String cur = s.status() == Status.READY && !s.instrumental() ? s.line(0) : "";
+        raws.add(cur == null ? "" : cur);
         if (context && !s.line(1).isBlank()) {
             rows.add(LineFormatter.plain(s.line(1), cfg));
             alphas.add(0x80);
+            raws.add(s.line(1));
         }
 
         int maxW = 0;
@@ -134,7 +139,7 @@ public final class HudRenderer {
         for (int i = 0; i < rows.size(); i++) {
             Component c = rows.get(i);
             int w = Math.round(font.width(c) * sc);
-            int rx = right ? x + maxW - w : x;
+            int rx = right || LineFormatter.isRtl(raws.get(i)) ? x + maxW - w : x;
             int slide = Math.round((1f - anim) * lineH * 0.5f);
             int alpha = i == currentRow ? Math.max(0x20, Math.round(0xFF * anim)) : alphas.get(i);
             drawScaled(g, font, c, rx, cy + slide, sc, (alpha << 24) | 0xFFFFFF, cfg.shadow);

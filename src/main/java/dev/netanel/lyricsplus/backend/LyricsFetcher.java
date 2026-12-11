@@ -33,6 +33,8 @@ public final class LyricsFetcher {
     // per-fetch bookkeeping (fetch() only runs on the single fetch thread)
     private int answered;
     private boolean transientError;
+    /** Set when the server can't be reached or asks us to slow down: stop this lookup at once. */
+    private boolean abort;
 
     static final String USER_AGENT = "LyricsPlus/" + net.fabricmc.loader.api.FabricLoader.getInstance()
             .getModContainer("lyricsplus").map(c -> c.getMetadata().getVersion().getFriendlyString())
@@ -55,6 +57,7 @@ public final class LyricsFetcher {
         }
         answered = 0;
         transientError = false;
+        abort = false;
         // Music videos are often longer than the song itself (intro, outro), so allow more slack.
         String lowArtist = artist.toLowerCase(java.util.Locale.ROOT);
         boolean video = !cleanTitle(title).equals(title) || indexOfDash(title) > 0
@@ -74,7 +77,7 @@ public final class LyricsFetcher {
         }
         for (int ei = 0; ei < exacts.size(); ei++) {
         String[] ex = exacts.get(ei);
-        if (cancelled.getAsBoolean()) {
+        if (cancelled.getAsBoolean() || abort) {
             return Result.FAILED;
         }
         try {
@@ -100,12 +103,15 @@ public final class LyricsFetcher {
         String titleOnly = titleOnlyQuery(title);
         String titleOnlyUrl = textSearch(titleOnly);
         String wantTitle = norm(titleOnly);
+        String wantFull = norm(cleanTitle(title));
         for (String url : searchUrls(artist, title)) {
-            if (cancelled.getAsBoolean()) {
+            if (cancelled.getAsBoolean() || abort) {
                 return Result.FAILED;
             }
             // A title-only search can return any song with that name: insist the title matches.
             boolean needMatch = url.equals(titleOnlyUrl) && !wantTitle.isEmpty();
+            // A free-text search can return another song by the same artist: the title must match too.
+            boolean loose = url.startsWith("https://lrclib.net/api/search?q=") && !wantFull.isEmpty();
             try {
                 JsonArray results = getArray(url);
                 if (results == null) {
@@ -117,6 +123,8 @@ public final class LyricsFetcher {
                     if (!el.isJsonObject()) continue;
                     JsonObject o = el.getAsJsonObject();
                     if (needMatch && !titleMatches(wantTitle, field(o, "trackName"))) continue;
+                    if (loose && !titleMatches(wantFull, field(o, "trackName"))
+                            && (wantTitle.isEmpty() || !titleMatches(wantTitle, field(o, "trackName")))) continue;
                     if (field(o, "syncedLyrics") != null) {
                         long diff = durationSec > 0 && o.has("duration") && !o.get("duration").isJsonNull()
                                 ? Math.abs(Math.round(o.get("duration").getAsDouble()) - durationSec) : 0;
@@ -140,6 +148,9 @@ public final class LyricsFetcher {
             }
         }
 
+        if (abort) {
+            return Result.FAILED; // retried later, with backoff
+        }
         // 3. plain lyrics with estimated timing
         if (plainFallback != null) {
             List<LyricsLine> est = estimate(plainFallback, durationSec);
@@ -277,7 +288,7 @@ public final class LyricsFetcher {
         String[] raw = plain.split("\\R");
         List<String> lines = new ArrayList<>();
         for (String l : raw) {
-            String t = l.trim();
+            String t = LyricsManager.clean(l);
             if (t.startsWith("[") && t.endsWith("]")) continue; // [Chorus] etc.
             if (t.isEmpty() && (lines.isEmpty() || lines.getLast().isEmpty())) continue;
             lines.add(t);
@@ -339,12 +350,18 @@ public final class LyricsFetcher {
             response = client.send(request, HttpResponse.BodyHandlers.ofString());
         } catch (Exception e) {
             transientError = true;
+            if (e instanceof java.net.ConnectException || e instanceof java.net.http.HttpConnectTimeoutException) {
+                abort = true; // offline: the next requests would fail the same way
+            }
             throw e;
         }
         int code = response.statusCode();
         if (code == 200 || code == 404) {
             answered++;
-        } else if (code == 429 || code >= 500) {
+        } else if (code == 429) {
+            transientError = true;
+            abort = true; // rate limited: more requests now only make it worse
+        } else if (code >= 500) {
             transientError = true;
         }
         return code == 200 ? response.body() : null;

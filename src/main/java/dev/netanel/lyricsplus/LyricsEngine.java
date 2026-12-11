@@ -114,14 +114,26 @@ public final class LyricsEngine {
         if (demo) {
             return;
         }
+        String k;
+        String a;
+        String t;
         synchronized (stateLock) {
             generation++; // a fetch still running must not put the old result back
+            retryAt = -1;
+            retryCount = 0;
+            k = trackKey;
+            a = artist;
+            t = title;
         }
-        String k = trackKey;
         synchronized (cache) {
             cache.remove(k);
         }
-        trackKey = "";
+        if (k.isEmpty()) {
+            return;
+        }
+        // Look up again without resetting the song, so the title card does not replay.
+        startFetch(k, a, t, false);
+        dev.netanel.lyricsplus.backend.AlbumArt.retry(a, t);
     }
 
     /** "artist - title" of the current song, or "" (used for per-song timing). */
@@ -272,13 +284,19 @@ public final class LyricsEngine {
         }
         MusicManager player = music;
         fetchThread.submit(() -> {
-            try {
-                // Right after a track change the player may still report the previous length.
-                Thread.sleep(700);
-            } catch (InterruptedException e) {
-                return;
+            // Right after a track change the player may still report the previous length.
+            // Wait in small steps so lookups for skipped songs end at once and do not queue up.
+            for (int i = 0; i < 7; i++) {
+                if (gen != generation || player == null) {
+                    return;
+                }
+                try {
+                    Thread.sleep(100);
+                } catch (InterruptedException e) {
+                    return;
+                }
             }
-            if (gen != generation || player == null) {
+            if (gen != generation) {
                 return;
             }
             String album = safe(player::getAlbum);
