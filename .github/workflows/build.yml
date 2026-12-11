@@ -20,7 +20,8 @@ jobs:
         run: |
           chmod +x ./gradlew
           set -o pipefail
-          ./gradlew build --no-daemon 2>&1 | tee build.log
+          # one retry after a pause: plugin/maven hosts sometimes fail for a few minutes
+          ./gradlew build --no-daemon 2>&1 | tee build.log || { sleep 90; ./gradlew build --no-daemon --refresh-dependencies 2>&1 | tee build.log; }
       - name: inspect minecraft classes
         continue-on-error: true
         run: |
