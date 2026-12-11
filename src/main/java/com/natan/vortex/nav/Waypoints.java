@@ -51,7 +51,7 @@ public final class Waypoints {
 
     public Point get(String name) {
         Point p = here().get(name.toLowerCase());
-        return p != null && p.dim().equals(dim()) ? p : null;
+        return p != null && (p.dim() == null || p.dim().equals(dim())) ? p : null;
     }
 
     public boolean remove(String name) {
@@ -70,7 +70,7 @@ public final class Waypoints {
                     m.forEach((w, pts) -> {
                         if (pts == null) return;
                         if (w.contains(DIM_SEP)) mig.computeIfAbsent(w, k -> new LinkedHashMap<>()).putAll(pts);
-                        else pts.forEach((n, p) -> { if (p != null) mig.computeIfAbsent(w + DIM_SEP + (p.dim() == null ? "overworld" : p.dim()), k -> new LinkedHashMap<>()).putIfAbsent(n, p); });
+                        else pts.forEach((n, p) -> { if (p != null) mig.computeIfAbsent(w + DIM_SEP + (p.dim() == null ? "overworld" : p.dim()), k -> new LinkedHashMap<>()).putIfAbsent(n, p.dim() == null ? new Point(p.x(), p.y(), p.z(), "overworld") : p); });
                     });
                     data = mig;
                 }

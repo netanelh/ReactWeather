@@ -79,7 +79,7 @@ public final class Commands {
             case "sethome" -> { Waypoints.INSTANCE.set("home", mc.player.blockPosition()); Chat.info("Home set to " + mc.player.blockPosition().toShortString()); }
             case "wp", "waypoint" -> waypoint(a);
             case "mine" -> mine(a);
-            case "follow" -> nav.start(new FollowProcess(a.length > 1 ? a[1] : null, 3));
+            case "follow" -> { com.natan.vortex.module.pathing.Follow.target = a.length > 1 ? a[1] : null; nav.start(new FollowProcess(com.natan.vortex.module.pathing.Follow.target, 3)); }
             case "explore" -> nav.start(new ExploreProcess(a.length > 1 ? Integer.parseInt(a[1]) : 64));
             case "farm" -> nav.start(new FarmProcess(a.length > 1 ? Integer.parseInt(a[1]) : 12, true));
             case "tunnel" -> {

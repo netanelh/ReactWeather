@@ -42,6 +42,8 @@ public class Freecam extends Module {
         if (!inGame()) { setEnabled(false); return; }
         if (mc.getCameraEntity() != cam || cam.level() != mc.level) { setEnabled(false); return; }
         cam.setOldPosAndRot();
+        // while the navigator drives the player, its movement keys must not fly the camera
+        if (com.natan.vortex.nav.Navigator.INSTANCE.active() && !com.natan.vortex.nav.Navigator.INSTANCE.paused()) return;
         var o = mc.options;
         double f = (o.keyUp.isDown() ? 1 : 0) - (o.keyDown.isDown() ? 1 : 0);
         double s = (o.keyLeft.isDown() ? 1 : 0) - (o.keyRight.isDown() ? 1 : 0);

@@ -13,10 +13,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(KeyboardInput.class)
 public abstract class KeyboardInputMixin extends ClientInput {
-    /** Freecam: the keys move the camera, so the player gets no input. */
+    /** Freecam: the keys move the camera, so the player gets no input (unless the navigator is driving). */
     @Inject(method = "tick", at = @At("TAIL"))
     private void vortex$freecam(CallbackInfo ci) {
-        if (VortexClient.modules != null && VortexClient.modules.get(Freecam.class).active()) {
+        if (VortexClient.modules != null && VortexClient.modules.get(Freecam.class).active()
+                && !(com.natan.vortex.nav.Navigator.INSTANCE.active() && !com.natan.vortex.nav.Navigator.INSTANCE.paused())) {
             this.keyPresses = Input.EMPTY;
             this.moveVector = Vec2.ZERO;
         }

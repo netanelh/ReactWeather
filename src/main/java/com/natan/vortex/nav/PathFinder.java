@@ -35,10 +35,13 @@ public final class PathFinder {
 
     private final Config cfg;
     private final double walk;
+    private final int minY; // world floor of the current dimension (not always -64)
 
     public PathFinder(Config cfg) {
         this.cfg = cfg;
         this.walk = cfg.sprint() ? 3.564 : 4.633;
+        var lvl = net.minecraft.client.Minecraft.getInstance().level;
+        this.minY = lvl != null ? lvl.getMinY() : -64;
     }
 
     /** Per-search cache: lava next to a cell (same level or one below) makes walking there riskier. */
@@ -217,7 +220,7 @@ public final class PathFinder {
             if (World.passable(nx, y, nz) && World.passable(nx, y + 1, nz) && !World.standable(nx, y - 1, nz)) {
                 for (int k = 1; k <= Math.max(cfg.maxFall(), 1) + 20; k++) {
                     int fy = y - k;
-                    if (fy < -64) break;
+                    if (fy < minY) break;
                     if (World.inWater(nx, fy, nz)) { // landing in water is always safe
                         out.add(new Candidate(nx, fy, nz, walk + k * 1.2 + 2, Step.Move.DESCEND, null, null));
                         break;

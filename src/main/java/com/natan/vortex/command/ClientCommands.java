@@ -59,7 +59,7 @@ public final class ClientCommands {
         new Cmd(Vocab.NONE, "seed"),
         new Cmd(Vocab.ITEM, "fetch"), new Cmd(Vocab.ITEM, "where"), new Cmd(Vocab.NONE, "indexchests"), new Cmd(Vocab.NONE, "memory"),
         new Cmd(Vocab.NONE, "suffix"),
-        new Cmd(Vocab.MODULE, "toggle"), new Cmd(Vocab.MODULE, "bind"),
+        new Cmd(Vocab.MODULE, "toggle"), new Cmd(Vocab.MODULE, "bind"), new Cmd(Vocab.MODULE, "set"),
         new Cmd(Vocab.PRESET, "preset"),
         new Cmd(Vocab.PLAYER, "friend"),
         new Cmd(Vocab.NONE, "spam"), new Cmd(Vocab.NONE, "panic"), new Cmd(Vocab.NONE, "modules")

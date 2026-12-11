@@ -105,7 +105,8 @@ final class Safety {
         int bx = p.getBlockX(), bz = p.getBlockZ();
         int fy = p.getBlockY();
         net.minecraft.core.BlockPos ground = null;
-        for (int k = 1; k <= 3; k++) {
+        int scan = Math.min(6, (int) Math.ceil(-p.getDeltaMovement().y) + 3); // fast falls cover several blocks per tick
+        for (int k = 1; k <= scan; k++) {
             if (com.natan.vortex.nav.World.standable(bx, fy - k, bz)) { ground = new net.minecraft.core.BlockPos(bx, fy - k + 1, bz); break; }
         }
         if (ground == null) return false;

@@ -92,12 +92,14 @@ public class ConfigManager {
                     if (v != null) try { setting.fromJson(v); } catch (Exception ex) { VortexClient.LOG.warn("Bad config value {}.{}", m.name, setting.name, ex); }
                 }
                 // Enable last, after settings are loaded. Modules needing a world will just idle until one exists.
-                if (o.has("enabled") && !m.holdBind) m.setEnabled(o.get("enabled").getAsBoolean());
+                if (o.has("enabled") && !m.holdBind && !(m instanceof com.natan.vortex.module.pathing.ProcessModule)) m.setEnabled(o.get("enabled").getAsBoolean());
                 } catch (Exception ex) { VortexClient.LOG.warn("Bad config entry for {}", m.name, ex); }
             }
             if (root.has("panels")) ClickGuiScreen.loadPanels(root.getAsJsonObject("panels"));
         } catch (Exception e) {
             VortexClient.LOG.error("Failed to load config", e);
+            // keep the broken file: the next save would otherwise overwrite it with defaults
+            if (file.equals(this.file)) try { Files.copy(file, file.resolveSibling("vortex.json.corrupt-" + System.currentTimeMillis() / 1000)); } catch (Exception ignored) {}
         }
     }
 }

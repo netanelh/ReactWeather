@@ -70,6 +70,14 @@ public class ChestIndexProcess implements Process {
         }
     }
 
+    /** An unreachable container is skipped instead of stopping the whole index run. */
+    @Override public boolean onPathFailed() {
+        if (keepOpen || current == null) return false;
+        com.natan.vortex.util.Chat.info("Can't reach container at " + current.toShortString() + ", skipping.");
+        current = null;
+        return true;
+    }
+
     @Override public Goal goal() { return current == null ? null : new Goal.Near(current, 3.2); }
 
     @Override
