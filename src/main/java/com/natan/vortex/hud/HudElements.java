@@ -47,9 +47,10 @@ final class HudElements {
             lines.add(new String[]{"Ping ", (info == null ? 0 : info.getLatency()) + "ms"});
         }
         if (m.isActive(ClockHud.class)) {
-            long t = (mc.level.getGameTime() + 6000) % 24000;
+            long clock = mc.level.getOverworldClockTime(); // follows sleeping and /time set, unlike getGameTime()
+            long t = (clock + 6000) % 24000;
             String game = String.format("%02d:%02d", t / 1000, (t % 1000) * 60 / 1000);
-            lines.add(new String[]{"Time ", LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")) + "  §7day " + (mc.level.getGameTime() / 24000) + " " + game});
+            lines.add(new String[]{"Time ", LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")) + "  §7day " + (clock / 24000) + " " + game});
         }
         if (m.isActive(SessionHud.class)) {
             SessionHud sh = m.get(SessionHud.class);
