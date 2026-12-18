@@ -39,8 +39,14 @@ public class SessionHud extends Module {
         lastXp = xp;
     }
 
-    @Override public void onEnable() { reset(); }
-    @Override public void onWorldChange() { reset(); }
+    private Object lastConn;
+    @Override public void onEnable() { reset(); lastConn = mc.getConnection(); }
+    /** Dimension changes and respawns keep the same connection: only a new join resets the stats. */
+    @Override public void onWorldChange() {
+        lastPos = null;
+        Object c = mc.getConnection();
+        if (c != null && c != lastConn) { lastConn = c; reset(); }
+    }
 
     private void reset() { ticks = 0; distance = 0; deaths = 0; xpGained = 0; lastXp = -1; lastPos = null; wasDead = false; blocksMined = 0; }
 

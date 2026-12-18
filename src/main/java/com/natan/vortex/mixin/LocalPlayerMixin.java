@@ -43,4 +43,12 @@ public abstract class LocalPlayerMixin {
         NoSlow n = VortexClient.modules.get(NoSlow.class);
         if (n.on(n.sneaking)) cir.setReturnValue(false);
     }
+
+    /** Freecam + navigator: the body must keep walking and sending its position while the camera is detached. */
+    @com.llamalad7.mixinextras.injector.ModifyReturnValue(method = "isControlledCamera", at = @At("RETURN"))
+    private boolean vortex$navInFreecam(boolean original) {
+        if (original || VortexClient.modules == null) return original;
+        var nav = com.natan.vortex.nav.Navigator.INSTANCE;
+        return nav.active() && !nav.paused() && VortexClient.modules.get(com.natan.vortex.module.render.Freecam.class).active();
+    }
 }

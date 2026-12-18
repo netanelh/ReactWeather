@@ -23,16 +23,19 @@ public class AutoMend extends Module {
         boolean needs = false;
         for (EquipmentSlot s : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND}) {
             ItemStack st = mc.player.getItemBySlot(s);
-            if (st.isDamageableItem() && st.isEnchanted() && 100.0 * (st.getMaxDamage() - st.getDamageValue()) / st.getMaxDamage() < threshold.d()) { needs = true; break; }
+            if (st.isDamageableItem() && hasMending(st) && 100.0 * (st.getMaxDamage() - st.getDamageValue()) / st.getMaxDamage() < threshold.d()) { needs = true; break; }
         }
         if (!needs) return;
         int slot = Inv.findHotbar(s -> s.is(Items.EXPERIENCE_BOTTLE));
         if (slot == -1) return;
         int prev = Inv.selected();
         Inv.select(slot);
-        Rotations.sendSilent(mc.player.getYRot(), 90f);
-        mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+        Rotations.useItemAt(InteractionHand.MAIN_HAND, mc.player.getYRot(), 90f);
         Inv.select(prev);
         timer = rate.i();
+    }
+
+    private static boolean hasMending(ItemStack st) {
+        return st.getEnchantments().entrySet().stream().anyMatch(en -> en.getKey().is(net.minecraft.world.item.enchantment.Enchantments.MENDING));
     }
 }

@@ -49,6 +49,7 @@ public class ConfigManager {
             }
             root.add("modules", mods);
             root.add("panels", ClickGuiScreen.savePanels());
+            if (file.equals(this.file)) root.add("extras", saveExtras()); // not in presets: loading one must not replace these
             Files.createDirectories(file.getParent());
             // write to a temp file and swap it in, so a crash mid-save can't leave a truncated config
             writeAtomic(file, GSON.toJson(root));
@@ -96,10 +97,39 @@ public class ConfigManager {
                 } catch (Exception ex) { VortexClient.LOG.warn("Bad config entry for {}", m.name, ex); }
             }
             if (root.has("panels")) ClickGuiScreen.loadPanels(root.getAsJsonObject("panels"));
+            if (file.equals(this.file) && root.has("extras")) try { loadExtras(root.getAsJsonObject("extras")); }
+            catch (Exception ex) { VortexClient.LOG.warn("Bad config extras", ex); }
         } catch (Exception e) {
             VortexClient.LOG.error("Failed to load config", e);
             // keep the broken file: the next save would otherwise overwrite it with defaults
             if (file.equals(this.file)) try { Files.copy(file, file.resolveSibling("vortex.json.corrupt-" + System.currentTimeMillis() / 1000)); } catch (Exception ignored) {}
+        }
+    }
+
+    /** Things set by chat commands: .suffix, .spam and the "Custom" mine list. */
+    private static JsonObject saveExtras() {
+        JsonObject ex = new JsonObject();
+        ex.addProperty("chatSuffix", com.natan.vortex.module.client.ChatSuffix.suffix);
+        var spam = new com.google.gson.JsonArray();
+        for (String msg : com.natan.vortex.module.player.Spammer.messages) spam.add(msg);
+        ex.add("spam", spam);
+        var mine = new com.google.gson.JsonArray();
+        for (var b : com.natan.vortex.util.BlockSets.custom) mine.add(com.natan.vortex.memory.WorldMemory.id(b));
+        ex.add("mineBlocks", mine);
+        return ex;
+    }
+
+    private static void loadExtras(JsonObject ex) {
+        if (ex.has("chatSuffix")) com.natan.vortex.module.client.ChatSuffix.suffix = ex.get("chatSuffix").getAsString();
+        if (ex.has("spam")) {
+            com.natan.vortex.module.player.Spammer.messages.clear();
+            for (JsonElement e : ex.getAsJsonArray("spam")) com.natan.vortex.module.player.Spammer.messages.add(e.getAsString());
+        }
+        if (ex.has("mineBlocks")) {
+            java.util.Set<net.minecraft.world.level.block.Block> set = new java.util.HashSet<>();
+            for (JsonElement e : ex.getAsJsonArray("mineBlocks"))
+                net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(net.minecraft.resources.Identifier.withDefaultNamespace(e.getAsString())).ifPresent(set::add);
+            com.natan.vortex.util.BlockSets.custom = set;
         }
     }
 }

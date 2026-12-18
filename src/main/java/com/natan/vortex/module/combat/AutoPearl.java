@@ -27,7 +27,7 @@ public class AutoPearl extends Module {
         if ((mc.player.getHealth() + mc.player.getAbsorptionAmount()) / 2f > health.d()) return;
         Player enemy = null; double best = enemyRange.d();
         for (Player p : mc.level.players()) {
-            if (p == mc.player) continue;
+            if (!com.natan.vortex.util.Targets.valid(p, true, false, false)) continue;
             double d = p.distanceTo(mc.player);
             if (d < best) { best = d; enemy = p; }
         }
@@ -38,8 +38,7 @@ public class AutoPearl extends Module {
         float yaw = (float) Math.toDegrees(Math.atan2(dz, dx)) - 90f;
         int prev = Inv.selected();
         Inv.select(slot);
-        Rotations.sendSilent(yaw, -25f); // ~25 deg up = max distance
-        mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+        Rotations.useItemAt(InteractionHand.MAIN_HAND, yaw, -25f); // ~25 deg up = max distance
         Inv.select(prev);
         timer = cooldown.i() * 20;
         Chat.info("AutoPearl: escaped from " + enemy.getName().getString());

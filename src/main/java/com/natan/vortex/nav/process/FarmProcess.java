@@ -84,4 +84,13 @@ public class FarmProcess implements Process {
             pickupTicks = 15;
         }
     }
+
+    /** An unreachable crop is skipped instead of stopping the farm. */
+    @Override
+    public boolean onPathFailed() {
+        if (current == null) return false;
+        skip.add(current);
+        current = null; pickupTicks = 0;
+        return true;
+    }
 }

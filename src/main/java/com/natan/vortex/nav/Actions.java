@@ -68,7 +68,7 @@ public final class Actions {
         lookAt(center, 60);
         Direction face = faceToward(pos);
         if (mc.player.getAbilities().instabuild) {
-            mc.gameMode.destroyBlock(pos);                 // creative: one hit
+            mc.gameMode.startDestroyBlock(pos, face);      // creative: one hit (also tells the server)
         } else if (!pos.equals(mining)) {
             if (mining != null) mc.gameMode.stopDestroyBlock();
             mc.gameMode.startDestroyBlock(pos, face);      // survival: start once...

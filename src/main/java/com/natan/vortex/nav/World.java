@@ -145,6 +145,7 @@ public final class World {
         Block b = s.getBlock();
         if (b instanceof DoorBlock || b instanceof TrapDoorBlock || b instanceof FenceGateBlock || b instanceof BedBlock
             || b instanceof LadderBlock || b instanceof ScaffoldingBlock || b instanceof ShulkerBoxBlock
+            || b instanceof net.minecraft.world.level.block.CopperChestBlock
             || b instanceof StainedGlassBlock || b instanceof StainedGlassPaneBlock || b == Blocks.GLASS) return -1; // don't wreck the base
         BlockPos p = new BlockPos(x, y, z);
         float hardness = s.getDestroySpeed(mc().level, p);

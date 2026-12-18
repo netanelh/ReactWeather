@@ -27,7 +27,7 @@ public class Mlg extends Module {
         if (pickupIn >= 0) {
             if (--pickupIn == 0) {
                 int empty = Inv.findHotbar(s -> s.is(Items.BUCKET));
-                if (empty != -1) { Inv.select(empty); Rotations.sendSilent(p.getYRot(), 90); mc.gameMode.useItem(p, InteractionHand.MAIN_HAND); }
+                if (empty != -1) { Inv.select(empty); Rotations.useItemAt(InteractionHand.MAIN_HAND, p.getYRot(), 90f); }
                 if (prevSlot != -1) Inv.select(prevSlot);
                 prevSlot = -1;
                 pickupIn = -1;

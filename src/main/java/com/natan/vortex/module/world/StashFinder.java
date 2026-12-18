@@ -19,6 +19,8 @@ public class StashFinder extends Module {
 
     public StashFinder() { super("StashFinder", "Finds bases/stashes (chest clusters) and saves waypoints", Category.WORLD); }
 
+    @Override public void onWorldChange() { reported.clear(); found = 0; }
+
     @Override public String info() { return Integer.toString(found); }
 
     @Override
@@ -43,8 +45,14 @@ public class StashFinder extends Module {
             }
             if (count >= minChests.i() && any != null && any.getY() >= minY && any.getY() < maxY) {
                 reported.add(key);
+                boolean known = false; // already saved in an earlier session
+                for (var w : Waypoints.INSTANCE.here().entrySet())
+                    if (w.getKey().startsWith("stash") && w.getValue().x() >> 4 == cx && w.getValue().z() >> 4 == cz) known = true;
+                if (known) continue;
                 found++;
-                String name = "stash" + found;
+                int n = 1;
+                while (Waypoints.INSTANCE.get("stash" + n) != null) n++;
+                String name = "stash" + n;
                 Waypoints.INSTANCE.set(name, any);
                 Chat.info("§6Stash found§r: " + count + " storage blocks at " + any.toShortString() + " (waypoint " + name + ")");
             }

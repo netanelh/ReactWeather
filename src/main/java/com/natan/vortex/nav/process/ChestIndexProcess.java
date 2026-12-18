@@ -54,7 +54,7 @@ public class ChestIndexProcess implements Process {
 
     public static boolean isContainer(net.minecraft.world.level.block.Block b) {
         String id = BuiltInRegistries.BLOCK.getKey(b).getPath();
-        return id.equals("chest") || id.equals("trapped_chest") || id.equals("barrel") || id.endsWith("shulker_box");
+        return id.equals("chest") || id.equals("trapped_chest") || id.equals("barrel") || id.endsWith("copper_chest") || id.endsWith("shulker_box");
     }
 
     @Override public String name() { return keepOpen ? "Fetch" : "Index"; }

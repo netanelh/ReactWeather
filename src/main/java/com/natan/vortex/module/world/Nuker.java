@@ -23,22 +23,23 @@ public class Nuker extends Module {
     private final BoolSetting rotate = add(new BoolSetting("Rotate", "Look at blocks (server side) while breaking", true));
     private final BoolSetting swing = add(new BoolSetting("Swing", "Swing your arm", true));
 
-    private BlockPos current;
+    private BlockPos current, started; // started = block we already sent "start" for
 
     public Nuker() { super("Nuker", "Breaks blocks around you", Category.WORLD); }
 
     @Override public String info() { return mode.get(); }
 
-    @Override public void onDisable() { if (inGame() && current != null) mc.gameMode.stopDestroyBlock(); current = null; }
+    @Override public void onDisable() { if (inGame() && current != null) mc.gameMode.stopDestroyBlock(); current = null; started = null; }
 
     @Override
     public void onTick() {
         if (!inGame()) return;
         List<BlockPos> targets = collect();
-        if (targets.isEmpty()) { current = null; return; }
+        if (targets.isEmpty()) { current = null; started = null; return; }
 
         boolean creative = mc.player.getAbilities().instabuild;
         if (creative || mode.is("Smash")) {
+            current = null; started = null;
             int n = 0;
             for (BlockPos pos : targets) {
                 if (n++ >= perTick.i()) break;
@@ -49,8 +50,9 @@ public class Nuker extends Module {
         // survival: mine one block at a time, keep going on the same one until it's gone
         if (current == null || !targets.contains(current)) current = targets.get(0);
         if (rotate.on()) { float[] a = Rotations.anglesTo(Vec3.atCenterOf(current)); Rotations.sendSilent(a[0], a[1]); }
-        if (mc.gameMode.isDestroying()) mc.gameMode.continueDestroyBlock(current, face(current));
-        else mc.gameMode.startDestroyBlock(current, face(current));
+        // vanilla aborts every tick while the attack key is up, so isDestroying() can't be used here
+        if (current.equals(started)) mc.gameMode.continueDestroyBlock(current, face(current));
+        else { mc.gameMode.startDestroyBlock(current, face(current)); started = current; }
         if (swing.on()) mc.player.swing(InteractionHand.MAIN_HAND);
     }
 

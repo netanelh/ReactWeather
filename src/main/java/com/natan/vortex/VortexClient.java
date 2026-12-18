@@ -17,7 +17,7 @@ import org.slf4j.LoggerFactory;
 public class VortexClient implements ClientModInitializer {
     public static final String MOD_ID = "vortex";
     public static final String NAME = "Zephex";
-    public static final String VERSION = "1.9.0";
+    public static final String VERSION = "1.9.1";
     /** Sodium replaces vanilla chunk meshing, so terrain-hiding hooks never run with it. */
     public static final boolean SODIUM = net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("sodium");
     public static final Logger LOG = LoggerFactory.getLogger(NAME);
@@ -72,6 +72,7 @@ public class VortexClient implements ClientModInitializer {
             if (down && fresh.contains(m.key) && !m.isEnabled()) { m.setEnabled(true); holdLatched.add(m); }
             else if (!down && holdLatched.remove(m) && m.isEnabled()) m.setEnabled(false);
         }
+        if (mc.isPaused()) return; // singleplayer pause: the world is frozen, so task timers must be too
         modules.onTick();
         com.natan.vortex.memory.WorldMemory.INSTANCE.tick();
         com.natan.vortex.memory.ChestMemory.INSTANCE.tick();

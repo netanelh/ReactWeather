@@ -31,7 +31,7 @@ public class AutoTrap extends Module {
         if (!inGame()) return;
         target = null; double best = range.d();
         for (Player p : mc.level.players()) {
-            if (p == mc.player || p.isCreative() || p.isSpectator()) continue;
+            if (!com.natan.vortex.util.Targets.valid(p, true, false, false)) continue;
             double d = p.distanceTo(mc.player);
             if (d < best) { best = d; target = p; }
         }

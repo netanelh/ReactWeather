@@ -13,6 +13,12 @@ public class AutoWeapon extends Module {
 
     public static void switchToBest(Entity target) {
         Minecraft mc = Minecraft.getInstance();
+        // ShieldBreaker: keep the axe out while the target is blocking
+        var mods = com.natan.vortex.VortexClient.modules;
+        if (mods != null && mods.isActive(ShieldBreaker.class) && target instanceof net.minecraft.world.entity.player.Player pl && pl.isBlocking()) {
+            int axe = Inv.findHotbar(s -> com.natan.vortex.util.Items2.id(s).endsWith("_axe"));
+            if (axe != -1) { Inv.select(axe); return; }
+        }
         int best = -1;
         double bestScore = score(mc.player.getMainHandItem());
         for (int i = 0; i < 9; i++) {

@@ -99,6 +99,7 @@ public class MineProcess implements Process {
                     return;
                 }
                 if (current == null || !targets.contains(mc.level.getBlockState(current).getBlock())) {
+                    if (current != null) com.natan.vortex.memory.WorldMemory.INSTANCE.forget(current);
                     if (current != null && mc.level.getBlockState(current).isAir()) { mined++; pickupTicks = 0; setPhase(Phase.PICKUP); }
                     else setPhase(Phase.SEARCH);
                     found.remove(current);
@@ -189,7 +190,8 @@ public class MineProcess implements Process {
         BlockPos best = null; double bd = Double.MAX_VALUE;
         for (BlockPos p : BlockPos.betweenClosed(c.offset(-r, -2, -r), c.offset(r, 2, r))) {
             Block b = mc.level.getBlockState(p).getBlock();
-            if (b == Blocks.CHEST || b == Blocks.TRAPPED_CHEST || b == Blocks.BARREL) {
+            if (b == Blocks.CHEST || b == Blocks.TRAPPED_CHEST || b == Blocks.BARREL
+                || b instanceof net.minecraft.world.level.block.CopperChestBlock) {
                 double d = p.distSqr(c);
                 if (d < bd) { bd = d; best = p.immutable(); }
             }

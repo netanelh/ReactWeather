@@ -105,7 +105,7 @@ public final class WorldMemory {
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         // forget what we knew about this chunk (blocks may have been mined)
         final int ccx = baseX >> 4, ccz = baseZ >> 4;
-        for (Set<Long> s : data.values()) s.removeIf(p -> ((int) (p >> 38)) >> 4 == ccx && ((int) (p << 26 >> 38)) >> 4 == ccz);
+        for (Set<Long> s : data.values()) if (s.removeIf(p -> ((int) (p >> 38)) >> 4 == ccx && ((int) (p << 26 >> 38)) >> 4 == ccz)) dirty = true;
         LevelChunkSection[] sections = chunk.getSections();
         for (int y = minY; y < maxY; y++) {
             int si = chunk.getSectionIndex(y);
@@ -123,17 +123,29 @@ public final class WorldMemory {
         }
     }
 
-    /** Remembered positions of these blocks, nearest first. */
+    private static String memId(Block b) { String id = id(b); return id.endsWith("shulker_box") ? "shulker_box" : id; }
+
+    /** Remembered positions of these blocks, nearest first. Entries in loaded chunks are checked; stale ones are forgotten. */
     public List<BlockPos> nearest(Set<Block> blocks, BlockPos from, int max) {
-        List<BlockPos> out = new ArrayList<>();
-        for (Block b : blocks) {
-            String id = id(b);
-            if (id.endsWith("shulker_box")) id = "shulker_box";
+        Minecraft mc = Minecraft.getInstance();
+        Set<String> ids = new HashSet<>();
+        for (Block b : blocks) ids.add(memId(b));
+        List<BlockPos> all = new ArrayList<>();
+        for (String id : ids) {
             Set<Long> s = data.get(id);
-            if (s != null) for (long p : s) out.add(unpack(p));
+            if (s != null) for (long p : s) all.add(unpack(p));
         }
-        out.sort(Comparator.comparingDouble(p -> p.distSqr(from)));
-        return out.size() > max ? new ArrayList<>(out.subList(0, max)) : out;
+        all.sort(Comparator.comparingDouble(p -> p.distSqr(from)));
+        // right after a dimension change the data still belongs to the old world: don't judge it by the new one
+        boolean check = mc.level != null && worldKey().equals(key);
+        List<BlockPos> out = new ArrayList<>();
+        for (BlockPos p : all) {
+            if (out.size() >= max) break;
+            if (check && mc.level.getChunkSource().hasChunk(p.getX() >> 4, p.getZ() >> 4)
+                && !ids.contains(memId(mc.level.getBlockState(p).getBlock()))) { forget(p); continue; }
+            out.add(p);
+        }
+        return out;
     }
 
     public int count() { int c = 0; for (Set<Long> s : data.values()) c += s.size(); return c; }

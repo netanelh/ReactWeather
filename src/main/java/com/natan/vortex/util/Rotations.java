@@ -55,4 +55,15 @@ public final class Rotations {
         mc.getConnection().send(new ServerboundMovePlayerPacket.Rot(yaw, pitch, mc.player.onGround(), mc.player.horizontalCollision));
         RotationManager.request(yaw, pitch); // Rotations module on: also hold it for the next movement packet
     }
+
+    /** Uses the held item while looking at the given angles (the use packet carries the player's own rotation), then restores the camera. */
+    public static net.minecraft.world.InteractionResult useItemAt(net.minecraft.world.InteractionHand hand, float yaw, float pitch) {
+        Minecraft mc = Minecraft.getInstance();
+        var p = mc.player;
+        float oldYaw = p.getYRot(), oldPitch = p.getXRot();
+        sendSilent(yaw, pitch);
+        p.setYRot(yaw); p.setXRot(pitch);
+        try { return mc.gameMode.useItem(p, hand); }
+        finally { p.setYRot(oldYaw); p.setXRot(oldPitch); }
+    }
 }

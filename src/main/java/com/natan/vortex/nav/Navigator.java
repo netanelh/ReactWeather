@@ -104,7 +104,7 @@ public final class Navigator {
         if (mc.player == null || mc.level == null || mc.gameMode == null) { if (process != null) stop(false); return; }
 
         // automatic death waypoint
-        boolean dead = mc.gui.screen() instanceof DeathScreen;
+        boolean dead = mc.player.isDeadOrDying() || mc.gui.screen() instanceof DeathScreen;
         if (dead && !wasDead) {
             Waypoints.INSTANCE.set("death", mc.player.blockPosition());
             if (process != null) stop(false);

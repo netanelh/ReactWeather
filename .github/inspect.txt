@@ -39,3 +39,7 @@ net.minecraft.world.level.block.RespawnAnchorBlock
 c:net.minecraft.client.ToggleKeyMapping
 c:net.minecraft.client.MouseHandler
 c:net.minecraft.client.player.ClientInput
+
+net.minecraft.client.ClientClockManager
+net.minecraft.world.clock.ClockManager
+net.minecraft.world.level.Level
