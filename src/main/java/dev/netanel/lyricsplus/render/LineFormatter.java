@@ -4,6 +4,8 @@ import dev.netanel.lyricsplus.LyricsEngine.Snapshot;
 import dev.netanel.lyricsplus.config.LyricsConfig;
 import dev.netanel.lyricsplus.config.LyricsConfig.RevealMode;
 import dev.netanel.lyricsplus.backend.AlbumArt;
+import dev.netanel.lyricsplus.backend.LyricsLine;
+import dev.netanel.lyricsplus.backend.LyricsManager;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
 import net.minecraft.resources.Identifier;
@@ -53,11 +55,54 @@ public final class LineFormatter {
         }
     }
 
+    private static java.util.List<LyricsLine> paceLines;
+    private static long pace = LyricsManager.DEFAULT_PACE;
+
+    /** Letter speed of the current song, measured once per song. */
+    private static long pace(Snapshot s) {
+        if (s.demo() || s.estimated() || s.lines() == null) {
+            return LyricsManager.DEFAULT_PACE;
+        }
+        if (s.lines() != paceLines) {
+            paceLines = s.lines();
+            pace = LyricsManager.paceMsPerChar(paceLines);
+        }
+        return pace;
+    }
+
+    /** Joins words that are sung too fast to read alone ("I am the"), for the one-big-word style. */
+    public static WordTiming chunk(WordTiming t, long minMs, int maxChars) {
+        int n = t.words().length;
+        java.util.List<String> words = new java.util.ArrayList<>();
+        java.util.List<Long> starts = new java.util.ArrayList<>();
+        int i = 0;
+        while (i < n) {
+            String w = t.words()[i];
+            long start = t.starts()[i];
+            int next = i + 1;
+            while (next < n && t.starts()[next] - start < minMs
+                    && w.length() + 1 + t.words()[next].length() <= maxChars) {
+                w += " " + t.words()[next++];
+            }
+            int last = words.size() - 1;
+            if (next == n && last >= 0 && t.singEndMs() - start < minMs
+                    && words.get(last).length() + 1 + w.length() <= maxChars) {
+                words.set(last, words.get(last) + " " + w);
+            } else {
+                words.add(w);
+                starts.add(start);
+            }
+            i = next;
+        }
+        return new WordTiming(words.toArray(new String[0]),
+                starts.stream().mapToLong(Long::longValue).toArray(), t.singEndMs());
+    }
+
     public static WordTiming timing(Snapshot s) {
         String text = s.line(0).trim();
         String[] words = text.isEmpty() ? new String[0] : text.split("\\s+");
         long lineLen = Math.max(1, s.lineEndMs() - s.lineStartMs());
-        long singLen = Math.min(lineLen, Math.max(700, text.length() * 75L));
+        long singLen = Math.min(lineLen, Math.max(700, text.length() * pace(s)));
         int total = 0;
         for (String w : words) total += w.length() + 1;
         long[] starts = new long[words.length];
@@ -172,6 +217,45 @@ public final class LineFormatter {
             default -> { r = v; g = p; b = q; }
         }
         return ((int) (r * 255) << 16) | ((int) (g * 255) << 8) | (int) (b * 255);
+    }
+
+    /**
+     * Left-to-right screen order of the words of one row. Each word is drawn on its own, so this
+     * does what Minecraft does for whole lines: English phrases inside Hebrew stay readable.
+     */
+    public static int[] visualOrder(String[] words, boolean rtl) {
+        int k = words.length;
+        if (k == 0) {
+            return new int[0];
+        }
+        java.text.Bidi bidi = new java.text.Bidi(String.join(" ", words), rtl
+                ? java.text.Bidi.DIRECTION_RIGHT_TO_LEFT : java.text.Bidi.DIRECTION_LEFT_TO_RIGHT);
+        int len = 2 * k - 1; // words and the spaces between them
+        byte[] levels = new byte[len];
+        Integer[] idx = new Integer[len];
+        int at = 0;
+        for (int i = 0; i < k; i++) {
+            int strong = 0;
+            for (int c = 0; c < words[i].length(); c++) {
+                if (Character.isLetterOrDigit(words[i].charAt(c))) {
+                    strong = c;
+                    break;
+                }
+            }
+            levels[2 * i] = (byte) bidi.getLevelAt(at + strong);
+            at += words[i].length();
+            if (i + 1 < k) {
+                levels[2 * i + 1] = (byte) bidi.getLevelAt(at++);
+            }
+        }
+        for (int i = 0; i < len; i++) idx[i] = i;
+        java.text.Bidi.reorderVisually(levels, 0, idx, 0, len);
+        int[] out = new int[k];
+        int o = 0;
+        for (Integer v : idx) {
+            if (v % 2 == 0) out[o++] = v / 2;
+        }
+        return out;
     }
 
     /** True if the text is written right-to-left (Hebrew, Arabic...). */

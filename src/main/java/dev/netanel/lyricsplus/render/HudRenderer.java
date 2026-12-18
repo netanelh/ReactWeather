@@ -63,7 +63,7 @@ public final class HudRenderer {
     static Component currentComponent(Snapshot s, LyricsConfig cfg) {
         return switch (s.status()) {
             case LOADING -> Component.translatable("lyricsplus.status.loading").withStyle(LineFormatter.style(0xAAAAAA));
-            case NOT_FOUND -> s.msSinceTrackChange() < 6000
+            case NOT_FOUND -> s.msSinceStatusChange() < 6000
                     ? Component.translatable("lyricsplus.status.not_found").withStyle(LineFormatter.style(0xAAAAAA))
                     : Component.empty();
             case READY -> {
@@ -169,7 +169,7 @@ public final class HudRenderer {
 
         if (cfg.showContextLines && s.status() == Status.READY && !s.line(1).isBlank()) {
             Component next = LineFormatter.plain(s.line(1), cfg);
-            float ns = cfg.scale * 0.85f;
+            float ns = Math.min(cfg.scale * 0.85f, (g.guiWidth() - 40) / (float) Math.max(1, font.width(next)));
             int nw = Math.round(font.width(next) * ns);
             drawScaled(g, font, next, cx - nw / 2, y + Math.round(font.lineHeight * sc) + 6, ns, 0x80FFFFFF, cfg.shadow);
         }
@@ -195,7 +195,7 @@ public final class HudRenderer {
         }
         if (cfg.showContextLines && s.status() == Status.READY && !s.line(1).isBlank()) {
             Component next = LineFormatter.plain(s.line(1), cfg);
-            float ns = cfg.scale * 1.1f;
+            float ns = Math.min(cfg.scale * 1.1f, (g.guiWidth() - 40) / (float) Math.max(1, font.width(next)));
             int nw = Math.round(font.width(next) * ns);
             drawScaled(g, font, next, cx - nw / 2, y + h + 8, ns, 0x70FFFFFF, cfg.shadow);
         }
@@ -293,7 +293,7 @@ public final class HudRenderer {
         drawScaled(g, font, text, tx - scrollX, y + 7, ts, 0xFFFFFFFF, false);
         g.disableScissor();
         if (s.durationMs() > 0) {
-            float p = Math.clamp(s.positionMs() / (float) s.durationMs(), 0f, 1f);
+            float p = Math.clamp(s.playerPositionMs() / (float) s.durationMs(), 0f, 1f);
             g.fill(x + 4, y + h - 2, x + 4 + Math.round((w - 8) * p), y + h - 1, 0xFF000000 | Paint.highlight(cfg).at(0));
         }
     }
@@ -310,11 +310,11 @@ public final class HudRenderer {
         if (s.durationMs() <= 0) {
             return;
         }
-        String times = LineFormatter.time(s.positionMs()) + " / " + LineFormatter.time(s.durationMs());
+        String times = LineFormatter.time(s.playerPositionMs()) + " / " + LineFormatter.time(s.durationMs());
         int tw = Math.round(font.width(times) * 0.5f) + 4;
         int barW = Math.max(20, w - tw);
         int bx = alignRight ? x + tw : x;
-        float p = Math.clamp(s.positionMs() / (float) s.durationMs(), 0f, 1f);
+        float p = Math.clamp(s.playerPositionMs() / (float) s.durationMs(), 0f, 1f);
         g.fill(bx, y + 1, bx + barW, y + 3, 0x55FFFFFF);
         g.fill(bx, y + 1, bx + Math.round(barW * p), y + 3, 0xFF000000 | Paint.highlight(cfg).at(0));
         int textX = alignRight ? x : bx + barW + 4;

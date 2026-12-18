@@ -35,6 +35,50 @@ public class LyricsManager {
         return b.toString().replaceAll("\\s{2,}", " ").trim();
     }
 
+    /** Singing speed used when a song does not tell us its own. */
+    public static final long DEFAULT_PACE = 75;
+
+    /** How long this song takes to sing one letter (ms), measured from its own line times. */
+    public static long paceMsPerChar(List<LyricsLine> lines) {
+        if (lines == null) {
+            return DEFAULT_PACE;
+        }
+        List<Long> samples = new ArrayList<>();
+        for (int i = 0; i + 1 < lines.size(); i++) {
+            int len = lines.get(i).getText().trim().length();
+            long gap = lines.get(i + 1).getTimeStamp() - lines.get(i).getTimeStamp();
+            if (len >= 6 && gap > 0) {
+                samples.add(gap / len);
+            }
+        }
+        if (samples.size() < 5) {
+            return DEFAULT_PACE;
+        }
+        samples.sort(null);
+        // Below the middle: pauses between lines only make some samples too long.
+        return Math.clamp(samples.get((int) (samples.size() * 0.4)), 55L, 220L);
+    }
+
+    /** Adds an empty line where a long solo starts and after the last line, so old words do not hang. */
+    public static List<LyricsLine> addPauses(List<LyricsLine> lines) {
+        long pace = paceMsPerChar(lines);
+        List<LyricsLine> out = new ArrayList<>(lines.size() + 4);
+        for (int i = 0; i < lines.size(); i++) {
+            LyricsLine l = lines.get(i);
+            out.add(l);
+            String text = l.getText().trim();
+            if (text.isEmpty()) {
+                continue;
+            }
+            // Generous, so a long held note is not cut.
+            long end = l.getTimeStamp() + Math.max(2500, text.length() * pace * 3 / 2) + 2500;
+            if (i + 1 == lines.size() || lines.get(i + 1).getTimeStamp() - end >= 4000) {
+                out.add(new LyricsLine(end, ""));
+            }
+        }
+        return out;
+    }
+
     private static final Pattern TIME_TAG = Pattern.compile("^\\[(\\d+):(\\d+)(?:[.:](\\d{1,3}))?\\]");
     private static final Pattern OFFSET_TAG = Pattern.compile("^\\[offset:\\s*([+-]?\\d+)\\s*\\]$", Pattern.CASE_INSENSITIVE);
     private static final Pattern WORD_TAG = Pattern.compile("<\\d+:\\d+(?:[.:]\\d+)?>");

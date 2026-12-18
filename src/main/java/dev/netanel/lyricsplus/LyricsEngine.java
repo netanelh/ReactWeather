@@ -3,6 +3,7 @@ package dev.netanel.lyricsplus;
 import dev.netanel.lyricsplus.backend.LinuxMusicManager;
 import dev.netanel.lyricsplus.backend.LyricsFetcher;
 import dev.netanel.lyricsplus.backend.LyricsLine;
+import dev.netanel.lyricsplus.backend.LyricsManager;
 import dev.netanel.lyricsplus.backend.MusicManager;
 import dev.netanel.lyricsplus.backend.WindowsMusicManager;
 import dev.netanel.lyricsplus.config.LyricsConfig;
@@ -22,7 +23,8 @@ public final class LyricsEngine {
     public record Snapshot(
             String title, String artist, long positionMs, long durationMs, boolean playing,
             Status status, List<LyricsLine> lines, int index,
-            long lineStartMs, long lineEndMs, long msSinceTrackChange, boolean demo, boolean estimated) {
+            long lineStartMs, long lineEndMs, long msSinceTrackChange, boolean demo, boolean estimated,
+            long playerPositionMs, long msSinceStatusChange) {
 
         public boolean hasLine() {
             return lines != null && index >= 0 && index < lines.size();
@@ -83,6 +85,7 @@ public final class LyricsEngine {
     private volatile boolean estimated;
     private volatile Status status = Status.NO_PLAYER;
     private volatile long trackChangedAt = System.currentTimeMillis();
+    private volatile long statusChangedAt = System.currentTimeMillis();
     private volatile int generation;
 
     private volatile boolean adPlaying;
@@ -131,9 +134,42 @@ public final class LyricsEngine {
         if (k.isEmpty()) {
             return;
         }
+        if (adPlaying) {
+            retryAt = 1; // the player reports the ad's length now: look up once the song is back
+            return;
+        }
         // Look up again without resetting the song, so the title card does not replay.
         startFetch(k, a, t, false);
         dev.netanel.lyricsplus.backend.AlbumArt.retry(a, t);
+    }
+
+    /**
+     * "The singing starts now": moves this song's timing so its first line is sung at this moment
+     * (videos often have a long intro). Returns false if that is not possible right now.
+     */
+    public boolean syncFirstLineNow() {
+        List<LyricsLine> ls = lines;
+        String key = trackKey;
+        if (demo || adPlaying || status != Status.READY || ls == null || key.isEmpty()
+                || lastRawPos < 0 || !key.equals(lastPosKey)) {
+            return false;
+        }
+        LyricsConfig cfg = LyricsConfig.get();
+        for (LyricsLine l : ls) {
+            if (l.getText().isBlank()) {
+                continue;
+            }
+            // 200 ms: time to react and click
+            long v = Math.round((lastRawPos - 200 - cfg.delayMs - l.getTimeStamp()) / 100.0) * 100;
+            if (Math.abs(v) > LyricsConfig.MAX_SONG_DELAY) {
+                return false;
+            }
+            if (v == 0) cfg.songDelays.remove(key);
+            else cfg.songDelays.put(key, (int) v);
+            cfg.save();
+            return true;
+        }
+        return false;
     }
 
     /** "artist - title" of the current song, or "" (used for per-song timing). */
@@ -178,7 +214,7 @@ public final class LyricsEngine {
             // Nothing playing for a moment (players blink empty at track change), then clear.
             long now = System.currentTimeMillis();
             if (blankSince < 0) blankSince = now;
-            if (now - blankSince > 1000 && (!trackKey.isEmpty() || status != Status.NO_PLAYER)) {
+            if (now - blankSince > 1000 && (!trackKey.isEmpty() || adPlaying || status != Status.NO_PLAYER)) {
                 synchronized (stateLock) {
                     trackKey = "";
                     status = Status.NO_PLAYER;
@@ -202,7 +238,7 @@ public final class LyricsEngine {
             onTrackChanged(key, a, t);
         } else if (retryAt > 0 && System.currentTimeMillis() >= retryAt) {
             retryAt = -1; // last lookup failed because of the network: try again
-            startFetch(key, a, t, true);
+            startFetch(key, artist, title, true);
         }
     }
 
@@ -246,7 +282,11 @@ public final class LyricsEngine {
         }
     }
 
-    private void onTrackChanged(String key, String a, String t) {
+    private void onTrackChanged(String key, String rawArtist, String rawTitle) {
+        // The key stays raw so saved per-song timing keeps working.
+        String a = LyricsManager.clean(rawArtist);
+        String cleaned = LyricsManager.clean(rawTitle);
+        String t = cleaned.isEmpty() ? rawTitle : cleaned;
         LyricsFetcher.Result cached;
         synchronized (cache) {
             cached = cache.get(key);
@@ -258,6 +298,7 @@ public final class LyricsEngine {
             artist = a;
             title = t;
             trackChangedAt = System.currentTimeMillis();
+            statusChangedAt = trackChangedAt;
             generation++;
             if (cached != null) {
                 lines = cached.lines();
@@ -280,6 +321,7 @@ public final class LyricsEngine {
                 lines = null;
                 estimated = false;
                 status = Status.LOADING;
+                statusChangedAt = System.currentTimeMillis();
             }
         }
         MusicManager player = music;
@@ -321,7 +363,11 @@ public final class LyricsEngine {
                 }
                 lines = result.lines();
                 estimated = result.estimated();
-                status = result.lines().isEmpty() ? Status.NOT_FOUND : Status.READY;
+                Status next = result.lines().isEmpty() ? Status.NOT_FOUND : Status.READY;
+                if (next != status) {
+                    status = next;
+                    statusChangedAt = System.currentTimeMillis(); // a quiet retry does not show the message again
+                }
                 if (result.failed()) {
                     // Back off: 30s, 60s, 2m, 4m, 5m, 5m, then give up for this song.
                     if (retryCount < 6) {
@@ -342,14 +388,14 @@ public final class LyricsEngine {
         if (demo) {
             long pos = now - demoStart;
             return build("Lyrics Plus Demo", "Netanel", pos, DEMO_LENGTH, true,
-                    Status.READY, DEMO_LINES, now - trackChangedAt, true, false);
+                    Status.READY, DEMO_LINES, now - trackChangedAt, true, false, pos, now - trackChangedAt);
         }
         MusicManager m = music;
         if (m == null) {
-            return build("", "", 0, 0, false, Status.NO_PLAYER, null, now - trackChangedAt, false, false);
+            return build("", "", 0, 0, false, Status.NO_PLAYER, null, now - trackChangedAt, false, false, 0, 0);
         }
         if (adPlaying) {
-            return build("", "", 0, 0, false, Status.AD, null, now - trackChangedAt, false, false);
+            return build("", "", 0, 0, false, Status.AD, null, now - trackChangedAt, false, false, 0, 0);
         }
         long rawPos;
         long durMs;
@@ -360,7 +406,7 @@ public final class LyricsEngine {
             playing = m.isPlaying();
         } catch (Exception e) {
             // Linux: the player vanished between ticks. Never let that crash the HUD.
-            return build("", "", 0, 0, false, Status.NO_PLAYER, null, now - trackChangedAt, false, false);
+            return build("", "", 0, 0, false, Status.NO_PLAYER, null, now - trackChangedAt, false, false, 0, 0);
         }
         // Windows estimates the position and can step back a little: hold it so lines don't flicker.
         if (playing && trackKey.equals(lastPosKey) && rawPos < lastRawPos && lastRawPos - rawPos < 600) {
@@ -371,11 +417,12 @@ public final class LyricsEngine {
         // Show lyrics slightly ahead so entry animations finish on the beat, then apply delays.
         long pos = rawPos + DISPLAY_LEAD_MS - cfg.delayMs - cfg.songDelay(trackKey);
         return build(title, artist, pos, durMs, playing, status, lines,
-                now - trackChangedAt, false, estimated);
+                now - trackChangedAt, false, estimated, rawPos, now - statusChangedAt);
     }
 
     private static Snapshot build(String title, String artist, long pos, long dur, boolean playing,
-                                  Status status, List<LyricsLine> lines, long sinceChange, boolean demo, boolean estimated) {
+                                  Status status, List<LyricsLine> lines, long sinceChange, boolean demo, boolean estimated,
+                                  long playerPos, long sinceStatus) {
         int index = -1;
         long start = 0;
         long end = 0;
@@ -396,7 +443,7 @@ public final class LyricsEngine {
             }
         }
         return new Snapshot(title, artist, Math.max(0, pos), dur, playing, status, lines, index,
-                start, end, sinceChange, demo, estimated);
+                start, end, sinceChange, demo, estimated, Math.max(0, playerPos), sinceStatus);
     }
 
     private static String safe(java.util.function.Supplier<String> s) {

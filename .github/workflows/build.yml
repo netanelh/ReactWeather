@@ -38,5 +38,8 @@ jobs:
           for f in build/libs/*.jar; do case "$f" in *-sources.jar) ;; *) [ -f "$f" ] && cp "$f" /tmp/out/lyrics-plus.jar;; esac; done
           git config user.name ci && git config user.email ci@users.noreply.github.com
           git checkout --orphan lyrics-mod-ci && git rm -rf . -q
-          cp /tmp/out/* . && git add -A && git commit -q -m "CI $SHA ${{ steps.build.outcome }}"
+          cp /tmp/out/* .
+          # only the result files: never the gradle caches (they hold the Minecraft jar)
+          (cd /tmp/out && ls) | xargs git add -f --
+          git commit -q -m "CI $SHA ${{ steps.build.outcome }}"
           git push -f origin lyrics-mod-ci

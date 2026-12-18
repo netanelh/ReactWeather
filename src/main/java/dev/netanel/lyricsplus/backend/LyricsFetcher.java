@@ -40,6 +40,15 @@ public final class LyricsFetcher {
             .getModContainer("lyricsplus").map(c -> c.getMetadata().getVersion().getFriendlyString())
             .orElse("dev") + " (Minecraft Fabric mod)";
 
+    /** " - Live", " - Acoustic 2011", ' - From "Movie"': says which version it is, not the song name. */
+    private static final java.util.regex.Pattern VERSION_SUFFIX = java.util.regex.Pattern.compile(
+            "\\s+[-–—]\\s+(?:(?:live|acoustic|demo|unplugged|bonus track|לייב|הופעה חיה|בהופעה|אקוסטי)"
+                    + "|live (?:at|from|in|on|session|\\d{4}).*|(?:acoustic|demo) \\d{4}|from [\"“'‘].*)$",
+            java.util.regex.Pattern.CASE_INSENSITIVE);
+    /** A dash followed by one of these is not an "Artist - Song" title. */
+    private static final Set<String> VERSION_WORDS = Set.of(
+            "live", "acoustic", "demo", "instrumental", "karaoke", "אינסטרומנטלי", "קריוקי");
+
     private final HttpClient client = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(6))
             .build();
@@ -62,14 +71,15 @@ public final class LyricsFetcher {
         String lowArtist = artist.toLowerCase(java.util.Locale.ROOT);
         boolean video = !cleanTitle(title).equals(title) || indexOfDash(title) > 0
                 || lowArtist.endsWith("vevo") || lowArtist.endsWith("- topic");
-        long maxDiff = video ? 20 : 8;
+        // A live version has its own timing, so it gets no extra slack.
+        long maxDiff = video && !VERSION_SUFFIX.matcher(title).find() ? 20 : 8;
         String plainFallback = null;
 
         // 1. exact match (also tried as "Artist - Song" split out of a YouTube title)
         List<String[]> exacts = new ArrayList<>();
         exacts.add(new String[]{artist, title, album});
         String ctitle = cleanTitle(title);
-        int ydash = indexOfDash(ctitle);
+        int ydash = splitDash(ctitle);
         if (ydash > 0) {
             String yArtist = ctitle.substring(0, ydash).trim();
             String yTitle = ctitle.substring(ydash + 3).trim();
@@ -104,6 +114,7 @@ public final class LyricsFetcher {
         String titleOnlyUrl = textSearch(titleOnly);
         String wantTitle = norm(titleOnly);
         String wantFull = norm(cleanTitle(title));
+        Set<String> artists = artistCandidates(artist, title);
         for (String url : searchUrls(artist, title)) {
             if (cancelled.getAsBoolean() || abort) {
                 return Result.FAILED;
@@ -123,6 +134,8 @@ public final class LyricsFetcher {
                     if (!el.isJsonObject()) continue;
                     JsonObject o = el.getAsJsonObject();
                     if (needMatch && !titleMatches(wantTitle, field(o, "trackName"))) continue;
+                    if (needMatch && !artistMatches(artists, field(o, "artistName"))
+                            && !sameSongOtherScript(o, artist, wantTitle, durationSec)) continue;
                     if (loose && !titleMatches(wantFull, field(o, "trackName"))
                             && (wantTitle.isEmpty() || !titleMatches(wantTitle, field(o, "trackName")))) continue;
                     if (field(o, "syncedLyrics") != null) {
@@ -164,7 +177,7 @@ public final class LyricsFetcher {
     }
 
     private Result synced(String lrc) {
-        List<LyricsLine> lines = parser.parseLyrics(lrc);
+        List<LyricsLine> lines = LyricsManager.addPauses(parser.parseLyrics(lrc));
         return lines.isEmpty() ? Result.NONE : new Result(lines, false, false);
     }
 
@@ -186,7 +199,7 @@ public final class LyricsFetcher {
         // YouTube style: "Artist - Song (Official Video)"
         String ytArtist = null;
         String ytTitle = null;
-        int dash = indexOfDash(cleanTitle);
+        int dash = splitDash(cleanTitle);
         if (dash > 0) {
             ytArtist = cleanTitle.substring(0, dash).trim();
             ytTitle = cleanTitle.substring(dash + 3).trim();
@@ -210,7 +223,7 @@ public final class LyricsFetcher {
     /** The song name alone, used for the last-resort title-only search. */
     private static String titleOnlyQuery(String title) {
         String cleanTitle = cleanTitle(title);
-        int dash = indexOfDash(cleanTitle);
+        int dash = splitDash(cleanTitle);
         if (dash > 0) {
             String ytTitle = cleanTitle.substring(dash + 3).trim();
             if (!ytTitle.isEmpty()) return ytTitle;
@@ -234,6 +247,50 @@ public final class LyricsFetcher {
         return !got.isEmpty() && (got.contains(wantNorm) || wantNorm.contains(got));
     }
 
+    /** Every name that may be the artist: the player's artist and both halves of "Artist - Song". */
+    static Set<String> artistCandidates(String artist, String title) {
+        Set<String> out = new LinkedHashSet<>();
+        out.add(norm(cleanArtist(artist)));
+        out.add(norm(primaryArtist(cleanArtist(artist))));
+        String t = cleanTitle(title);
+        int dash = splitDash(t);
+        if (dash > 0) {
+            out.add(norm(t.substring(0, dash)));
+            out.add(norm(t.substring(dash + 3)));
+        }
+        out.remove("");
+        return out;
+    }
+
+    static boolean artistMatches(Set<String> candidates, String artistName) {
+        String got = norm(artistName);
+        if (got.isEmpty()) return false;
+        for (String c : candidates) {
+            if (got.equals(c) || (Math.min(got.length(), c.length()) >= 3 && (got.contains(c) || c.contains(got)))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The artist name differs, but it may only be written in other letters ("Omer Adam" / "עומר אדם").
+     * Accept that only for synced lyrics with the very same title and length.
+     */
+    private static boolean sameSongOtherScript(JsonObject o, String artist, String wantTitle, long durationSec) {
+        if (field(o, "syncedLyrics") == null || !norm(field(o, "trackName")).equals(wantTitle)
+                || durationSec <= 0 || !o.has("duration") || o.get("duration").isJsonNull()
+                || Math.abs(Math.round(o.get("duration").getAsDouble()) - durationSec) > 2) {
+            return false;
+        }
+        String got = field(o, "artistName");
+        return artist.isBlank() || hasHebrew(artist) != hasHebrew(got == null ? "" : got);
+    }
+
+    private static boolean hasHebrew(String s) {
+        return s.codePoints().anyMatch(c -> c >= 0x0590 && c <= 0x05FF);
+    }
+
     private static String fieldSearch(String artist, String title) {
         return "https://lrclib.net/api/search?artist_name=" + enc(artist) + "&track_name=" + enc(title);
     }
@@ -250,13 +307,20 @@ public final class LyricsFetcher {
         return -1;
     }
 
+    /** Like indexOfDash, but "Song - Instrumental" is not an "Artist - Song" title. */
+    private static int splitDash(String s) {
+        int i = indexOfDash(s);
+        return i > 0 && VERSION_WORDS.contains(norm(s.substring(i + 3))) ? -1 : i;
+    }
+
     /** "Song (feat. X) [Official Music Video] - Remastered 2011 | HD" -> "Song" */
     static String cleanTitle(String title) {
         String t = title;
-        t = t.replaceAll("(?i)[(\\[](feat\\.?|ft\\.?|with|prod\\.?|מארח|מארחת|מארחים|בהשתתפות)[^)\\]]*[)\\]]", "");
+        t = t.replaceAll("(?i)[(\\[](feat\\.?|ft\\.?|with|prod\\.?|מארח|מארחת|מארחים|בהשתתפות)(?!\\p{L})[^)\\]]*[)\\]]", "");
         // Whole words only, so "(Alive)" or "(Deliver Me)" stay part of the title.
         t = t.replaceAll("(?i)[(\\[][^)\\]]*\\b(official|video|audio|lyrics?|visuali[sz]er|clip|hd|4k|hq|live|remaster\\w*|mv|m/v)\\b[^)\\]]*[)\\]]", "");
         t = t.replaceAll("[(\\[][^)\\]]*(קליפ|רשמי|מילים|לייב|הופעה|אודיו)[^)\\]]*[)\\]]", "");
+        t = VERSION_SUFFIX.matcher(t).replaceAll("");
         t = t.replaceAll("(?i)\\s+-\\s+[^-]*(remaster|version|edit|mix)[^-]*$", "");
         t = t.replaceAll("(?i)\\b(official (music )?video|official audio|lyric video|lyrics|hd|4k)\\b", "");
         t = t.replaceAll("(?i)\\s+(feat\\.?|ft\\.?)\\s+.*$", "");

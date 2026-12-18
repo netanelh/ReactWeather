@@ -132,6 +132,8 @@ public final class LyricsConfigScreen extends Screen {
                 rows.add(new SectionRow("presets"));
                 rows.add(new PresetRow());
                 rows.add(new OffsetRow());
+                rows.add(new ActionRow("lyricsplus.action.sync_first",
+                        () -> LyricsPlusClient.engine().syncFirstLineNow()));
                 rows.add(new SectionRow("quick"));
                 rows.add(new ToggleRow("enabled", () -> cfg.enabled, v -> cfg.enabled = v).desc());
                 rows.add(new ToggleRow("demo", () -> LyricsPlusClient.engine().isDemo(),
@@ -340,7 +342,7 @@ public final class LyricsConfigScreen extends Screen {
         boolean doneHover = inside(mouseX, mouseY, px + 8, dy, SIDEBAR_W - 16, 18);
         g.fill(px + 8, dy, px + SIDEBAR_W - 8, dy + 18, doneHover ? accent : CARD_HOVER);
         g.centeredText(font, Component.translatable("lyricsplus.done"), px + SIDEBAR_W / 2, dy + 5, doneHover ? 0xFF101010 : TEXT);
-        small(g, Component.literal("v2.9"), px + 10, dy - 11, 0xFF55555F);
+        small(g, Component.literal("v2.10"), px + 10, dy - 11, 0xFF55555F);
 
         // content header
         g.pose().pushMatrix();
@@ -440,7 +442,7 @@ public final class LyricsConfigScreen extends Screen {
         if (onSearchPage() && searchBox.isMouseOver(mx, my)) {
             return super.mouseClicked(event, doubleClick); // focus the text field
         }
-        searchBox.setFocused(false);
+        setFocused(null); // not searchBox.setFocused(false): the screen would never focus it again
         if (inside(mx, my, px + pw - 20, py + 6, 14, 14) || inside(mx, my, px + 8, py + ph - 26, SIDEBAR_W - 16, 18)) {
             onClose();
             return true;
@@ -930,7 +932,7 @@ public final class LyricsConfigScreen extends Screen {
             g.fill(tx, y + 31, tx + bw, y + 41, (badgeColor & 0xFFFFFF) | 0x40000000);
             small(g, badge, tx + 4, y + 33, badgeColor);
             if (s.durationMs() > 0) {
-                small(g, Component.literal(LineFormatter.time(s.positionMs()) + " / " + LineFormatter.time(s.durationMs())),
+                small(g, Component.literal(LineFormatter.time(s.playerPositionMs()) + " / " + LineFormatter.time(s.durationMs())),
                         tx + bw + 6, y + 33, MUTED);
             }
 
@@ -938,7 +940,7 @@ public final class LyricsConfigScreen extends Screen {
             int barX = tx, barW = x + w - 8 - tx;
             g.fill(barX, y + 48, barX + barW, y + 50, TRACK);
             if (s.durationMs() > 0) {
-                float p = Math.clamp(s.positionMs() / (float) s.durationMs(), 0f, 1f);
+                float p = Math.clamp(s.playerPositionMs() / (float) s.durationMs(), 0f, 1f);
                 g.fill(barX, y + 48, barX + Math.round(barW * p), y + 50, accent());
             }
 
@@ -1033,21 +1035,25 @@ public final class LyricsConfigScreen extends Screen {
             card(g, hover);
             title(g);
             int by = controlY() - 8;
+            boolean demo = LyricsPlusClient.engine().isDemo(); // no real song to adjust
             String key = LyricsPlusClient.engine().trackKey();
             int ms = key.isEmpty() ? cfg.delayMs : cfg.songDelay(key);
             String v = String.format(Locale.ROOT, "%+.1fs", ms / 1000.0);
-            g.text(font, v, btnX(0) - 8 - font.width(v), by + 4, accent(), false);
+            g.text(font, v, btnX(0) - 8 - font.width(v), by + 4, demo ? MUTED : accent(), false);
             String[] labels = {"-0.1", "0", "+0.1"};
             for (int i = 0; i < 3; i++) {
                 int bx = btnX(i);
-                boolean bh = inside(mx, my, bx, by, 36, 16);
+                boolean bh = !demo && inside(mx, my, bx, by, 36, 16);
                 g.fill(bx, by, bx + 36, by + 16, bh ? accent() : 0xFF15151B);
-                g.centeredText(font, Component.literal(labels[i]), bx + 18, by + 4, bh ? 0xFF101010 : TEXT);
+                g.centeredText(font, Component.literal(labels[i]), bx + 18, by + 4, bh ? 0xFF101010 : demo ? MUTED : TEXT);
             }
         }
 
         @Override
         boolean click(double mx, double my) {
+            if (LyricsPlusClient.engine().isDemo()) {
+                return false; // would change the timing of all songs
+            }
             for (int i = 0; i < 3; i++) {
                 if (inside(mx, my, btnX(i), controlY() - 8, 36, 16)) {
                     String key = LyricsPlusClient.engine().trackKey();

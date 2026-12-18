@@ -51,6 +51,8 @@ public final class WorldLyrics {
         final int index;
         int age;
         int retiredAge = -1;
+        Vec3 base;  // where it was last placed, so a finished line stays there
+        Vec3 right;
 
         Piece(Display.TextDisplay entity, float lateral, float row, int index) {
             this(entity, lateral, row, 0f, 0f, 1f, index);
@@ -167,6 +169,12 @@ public final class WorldLyrics {
 
     // ------------------------------------------------------------------ layout
 
+    /** Word times; "One big word" joins very short words so each one stays long enough to read. */
+    private static WordTiming wordTiming(Snapshot s, LyricsConfig cfg) {
+        WordTiming t = LineFormatter.timing(s);
+        return cfg.worldStyle == WorldStyle.BIG ? LineFormatter.chunk(t, 380, 12) : t;
+    }
+
     private static void layout(Snapshot s, LyricsConfig cfg, boolean wordMode, Player player) {
         scatter = wordMode && cfg.worldStyle == WorldStyle.SCATTER;
         fixedBase = anchor(player, cfg);
@@ -181,7 +189,7 @@ public final class WorldLyrics {
             return;
         }
 
-        WordTiming t = LineFormatter.timing(s);
+        WordTiming t = wordTiming(s, cfg);
         words = t.words();
         int n = words.length;
         laterals = new float[n];
@@ -235,9 +243,9 @@ public final class WorldLyrics {
             float w = 0;
             for (int i = a; i < b; i++) w += widths[i] + (i > a ? space : 0);
             float cursor = -w / 2f;
-            for (int i = a; i < b; i++) {
-                float center = cursor + widths[i] / 2f;
-                laterals[i] = rtl ? -center : center; // RTL: first word on the right
+            for (int v : LineFormatter.visualOrder(java.util.Arrays.copyOfRange(words, a, b), rtl)) {
+                int i = a + v;
+                laterals[i] = cursor + widths[i] / 2f;
                 rows[i] = (r - (totalRows - 1) / 2f) * rowHeight;
                 cursor += widths[i] + space;
             }
@@ -279,7 +287,7 @@ public final class WorldLyrics {
     // ------------------------------------------------------------------ ticking
 
     private static void tickWords(Snapshot s, LyricsConfig cfg, ClientLevel level, Vec3 base, Vec3 right) {
-        WordTiming t = LineFormatter.timing(s);
+        WordTiming t = wordTiming(s, cfg);
         int reached = t.reached(s.positionMs());
         boolean lineSung = s.positionMs() >= t.singEndMs();
         boolean big = cfg.worldStyle == WorldStyle.BIG;
@@ -359,7 +367,7 @@ public final class WorldLyrics {
         }
         for (Piece p : card) {
             p.age++;
-            place(p, base, right, cfg);
+            placeFinished(p, base, right, cfg);
             float k = cfg.animations ? Math.min(1f, p.age / 8f) : 1f;
             float ease = 1f - (1f - k) * (1f - k);
             transform(p.entity, f * p.sizeMul * (0.6f + 0.4f * ease), new Vector3f(0, (1f - ease) * 0.3f * factor(cfg), 0), 0f);
@@ -391,7 +399,7 @@ public final class WorldLyrics {
                 continue;
             }
             float k = t / (float) dur;
-            place(p, base, right, cfg);
+            placeFinished(p, base, right, cfg);
             transform(p.entity, wscale(cfg) * p.sizeMul * (fast ? 1f - 0.5f * k : 1f - 0.4f * k),
                     new Vector3f(0, k * (fast ? 1.6f : 0.8f) * factor(cfg), 0), p.tilt);
             ((TextDisplayAccessor) p.entity).lyricsplus$setTextOpacity((byte) Math.max(26, Math.round(255 * (1f - k))));
@@ -430,7 +438,18 @@ public final class WorldLyrics {
         transform(p.entity, scale, offset, spin + p.tilt);
     }
 
+    /** Without "follow me", a finished line or title stays where it was instead of jumping along. */
+    private static void placeFinished(Piece p, Vec3 base, Vec3 right, LyricsConfig cfg) {
+        if (!cfg.worldFollow && p.base != null) {
+            place(p, p.base, p.right, cfg);
+        } else {
+            place(p, base, right, cfg);
+        }
+    }
+
     private static void place(Piece p, Vec3 base, Vec3 right, LyricsConfig cfg) {
+        p.base = base;
+        p.right = right;
         Vec3 forward = new Vec3(right.z, 0, -right.x);
         Vec3 pos = base.add(right.scale(p.lateral)).add(0, -p.row, 0).add(forward.scale(p.depth));
 

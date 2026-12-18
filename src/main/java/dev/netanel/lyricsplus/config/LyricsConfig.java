@@ -269,6 +269,9 @@ public final class LyricsConfig {
         }
     }
 
+    /** Videos can have a long intro before the song starts. */
+    public static final int MAX_SONG_DELAY = 60_000;
+
     public int songDelay(String trackKey) {
         return trackKey == null || trackKey.isEmpty() ? 0 : songDelays.getOrDefault(trackKey, 0);
     }
@@ -279,7 +282,7 @@ public final class LyricsConfig {
             delayMs = Math.max(-5000, Math.min(5000, delayMs + deltaMs));
             return;
         }
-        int v = Math.max(-10000, Math.min(10000, songDelay(trackKey) + deltaMs));
+        int v = Math.max(-MAX_SONG_DELAY, Math.min(MAX_SONG_DELAY, songDelay(trackKey) + deltaMs));
         if (v == 0) songDelays.remove(trackKey);
         else songDelays.put(trackKey, v);
     }
