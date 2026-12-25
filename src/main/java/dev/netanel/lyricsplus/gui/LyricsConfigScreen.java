@@ -133,7 +133,9 @@ public final class LyricsConfigScreen extends Screen {
                 rows.add(new PresetRow());
                 rows.add(new OffsetRow());
                 rows.add(new ActionRow("lyricsplus.action.sync_first",
-                        () -> LyricsPlusClient.engine().syncFirstLineNow()));
+                        () -> LyricsPlusClient.engine().syncFirstLineNow(),
+                        "lyricsplus.action.synced", "lyricsplus.action.sync_failed"));
+                rows.add(new ActionRow("lyricsplus.action.reload", () -> LyricsPlusClient.engine().reload()));
                 rows.add(new SectionRow("quick"));
                 rows.add(new ToggleRow("enabled", () -> cfg.enabled, v -> cfg.enabled = v).desc());
                 rows.add(new ToggleRow("demo", () -> LyricsPlusClient.engine().isDemo(),
@@ -342,7 +344,7 @@ public final class LyricsConfigScreen extends Screen {
         boolean doneHover = inside(mouseX, mouseY, px + 8, dy, SIDEBAR_W - 16, 18);
         g.fill(px + 8, dy, px + SIDEBAR_W - 8, dy + 18, doneHover ? accent : CARD_HOVER);
         g.centeredText(font, Component.translatable("lyricsplus.done"), px + SIDEBAR_W / 2, dy + 5, doneHover ? 0xFF101010 : TEXT);
-        small(g, Component.literal("v2.10"), px + 10, dy - 11, 0xFF55555F);
+        small(g, Component.literal("v2.11"), px + 10, dy - 11, 0xFF55555F);
 
         // content header
         g.pose().pushMatrix();
@@ -1121,23 +1123,47 @@ public final class LyricsConfigScreen extends Screen {
         }
     }
 
+    /** Short "done" / "can't do it now" text shown on an action button after a click. */
+    private String flashRow = "";
+    private String flashKey = "";
+    private long flashAt;
+
     private final class ActionRow extends Row {
-        private final Runnable action;
+        private final java.util.function.BooleanSupplier action;
+        private final String okKey;
+        private final String failKey;
 
         ActionRow(String key, Runnable action) {
+            this(key, () -> {
+                action.run();
+                return true;
+            }, null, null);
+        }
+
+        ActionRow(String key, java.util.function.BooleanSupplier action, String okKey, String failKey) {
             super(key);
             this.action = action;
+            this.okKey = okKey;
+            this.failKey = failKey;
         }
 
         @Override
         void render(GuiGraphicsExtractor g, boolean hover, int mx, int my) {
+            boolean flashing = key.equals(flashRow) && System.currentTimeMillis() - flashAt < 2500;
+            String shown = flashing ? flashKey : key;
             g.fill(x, y, x + w, y + height(), hover ? accent() : CARD_HOVER);
-            g.centeredText(font, Component.translatable(key), x + w / 2, y + 7, hover ? 0xFF101010 : TEXT);
+            g.centeredText(font, Component.translatable(shown), x + w / 2, y + 7, hover ? 0xFF101010 : TEXT);
         }
 
         @Override
         boolean click(double mx, double my) {
-            action.run();
+            boolean ok = action.getAsBoolean();
+            String k = ok ? okKey : failKey;
+            if (k != null) {
+                flashRow = key;
+                flashKey = k;
+                flashAt = System.currentTimeMillis();
+            }
             return false;
         }
     }

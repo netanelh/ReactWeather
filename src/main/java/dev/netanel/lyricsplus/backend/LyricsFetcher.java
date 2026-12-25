@@ -205,10 +205,13 @@ public final class LyricsFetcher {
             ytTitle = cleanTitle.substring(dash + 3).trim();
         }
 
-        urls.add(fieldSearch(cleanArtist, cleanTitle));
-        String primary = primaryArtist(cleanArtist);
-        if (!primary.isEmpty() && !primary.equals(cleanArtist)) {
-            urls.add(fieldSearch(primary, cleanTitle)); // "A & B" / "A x B" / "A feat. B" -> "A"
+        // With no artist a field search is a title-only search with no artist check: skip it.
+        if (!cleanArtist.isBlank()) {
+            urls.add(fieldSearch(cleanArtist, cleanTitle));
+            String primary = primaryArtist(cleanArtist);
+            if (!primary.isEmpty() && !primary.equals(cleanArtist)) {
+                urls.add(fieldSearch(primary, cleanTitle)); // "A & B" / "A x B" / "A feat. B" -> "A"
+            }
         }
         if (ytArtist != null && !ytTitle.isEmpty()) {
             urls.add(fieldSearch(ytArtist, ytTitle));

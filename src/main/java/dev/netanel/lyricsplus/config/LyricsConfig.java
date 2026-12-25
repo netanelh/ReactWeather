@@ -37,7 +37,7 @@ public final class LyricsConfig {
 
     public enum PanelPosition { CENTER, LEFT, RIGHT }
 
-    public enum WordAnimation { POP, RISE, DROP, SPIN, NONE }
+    public enum WordAnimation { POP, RISE, DROP, SPIN, ZOOM, NONE }
 
     public enum WordColors { HIGHLIGHT, SINGLE, RAINBOW, RANDOM }
 

@@ -123,7 +123,8 @@ public final class WorldLyrics {
 
         boolean realLine = s.status() == Status.READY && s.hasLine() && !s.instrumental();
         boolean wordMode = realLine && cfg.worldStyle != WorldStyle.LINE;
-        String key = s.title() + "|" + s.index() + "|" + s.status() + "|" + wordMode + cfg.worldStyle + "|" + (realLine ? "" : s.instrumental());
+        String key = s.title() + "|" + s.index() + "|" + s.status() + "|" + wordMode + cfg.worldStyle + "|" + (realLine ? "" : s.instrumental())
+                + "|" + cfg.displayMode + "|" + cfg.wordScale + "|" + cfg.wordSpacing + "|" + dist(cfg);
 
         if (!key.equals(lineKey)) {
             lineKey = key;
@@ -428,6 +429,7 @@ public final class WorldLyrics {
             case RISE -> offset.y -= (1f - ease) * 0.5f * factor(cfg);
             case DROP -> offset.y += (1f - ease) * 0.7f * factor(cfg);
             case SPIN -> spin = (1f - ease) * (float) Math.PI * 2f;
+            case ZOOM -> scale = size * (1f + 1.2f * (1f - ease));
             case NONE -> { }
         }
         if (!cfg.animations) {
@@ -493,7 +495,10 @@ public final class WorldLyrics {
     }
 
     private static float dist(LyricsConfig cfg) {
-        return sky(cfg) ? cfg.skyDistance : cfg.worldDistance;
+        if (!sky(cfg)) return cfg.worldDistance;
+        // Far sky words vanish when they are past the render distance, so keep them inside it.
+        float limit = Math.max(10f, Minecraft.getInstance().options.getEffectiveRenderDistance() * 16 - 8);
+        return Math.min(cfg.skyDistance, limit);
     }
 
     private static float heightOf(LyricsConfig cfg) {

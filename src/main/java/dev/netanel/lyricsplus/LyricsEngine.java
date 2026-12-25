@@ -91,6 +91,9 @@ public final class LyricsEngine {
     private volatile boolean adPlaying;
     private final Object stateLock = new Object();
     private long blankSince = -1;
+    /** The song cleared by a short "nothing playing" blink, so its return does not replay the title card. */
+    private String clearedKey = "";
+    private long clearedAt;
     private volatile long retryAt = -1;
     private int retryCount;
     private long lastRawPos = -1;
@@ -134,6 +137,8 @@ public final class LyricsEngine {
         if (k.isEmpty()) {
             return;
         }
+        String diskKey = k;
+        fetchThread.submit(() -> dev.netanel.lyricsplus.backend.LyricsCache.remove(diskKey));
         if (adPlaying) {
             retryAt = 1; // the player reports the ad's length now: look up once the song is back
             return;
@@ -216,6 +221,10 @@ public final class LyricsEngine {
             if (blankSince < 0) blankSince = now;
             if (now - blankSince > 1000 && (!trackKey.isEmpty() || adPlaying || status != Status.NO_PLAYER)) {
                 synchronized (stateLock) {
+                    if (!trackKey.isEmpty()) {
+                        clearedKey = trackKey;
+                        clearedAt = now;
+                    }
                     trackKey = "";
                     status = Status.NO_PLAYER;
                     lines = null;
@@ -297,8 +306,13 @@ public final class LyricsEngine {
             trackKey = key;
             artist = a;
             title = t;
-            trackChangedAt = System.currentTimeMillis();
-            statusChangedAt = trackChangedAt;
+            // Same song back after a short blink: keep its start time, so the title card does not replay.
+            boolean resume = key.equals(clearedKey) && System.currentTimeMillis() - clearedAt < 10_000;
+            clearedKey = "";
+            if (!resume) {
+                trackChangedAt = System.currentTimeMillis();
+                statusChangedAt = trackChangedAt;
+            }
             generation++;
             if (cached != null) {
                 lines = cached.lines();
@@ -326,29 +340,37 @@ public final class LyricsEngine {
         }
         MusicManager player = music;
         fetchThread.submit(() -> {
-            // Right after a track change the player may still report the previous length.
-            // Wait in small steps so lookups for skipped songs end at once and do not queue up.
-            for (int i = 0; i < 7; i++) {
-                if (gen != generation || player == null) {
-                    return;
-                }
-                try {
-                    Thread.sleep(100);
-                } catch (InterruptedException e) {
-                    return;
-                }
-            }
             if (gen != generation) {
                 return;
             }
-            String album = safe(player::getAlbum);
-            long durationSec;
-            try {
-                durationSec = player.getDuration();
-            } catch (Exception e) {
-                durationSec = 0;
+            // Lyrics saved on disk from an earlier session: no network lookup needed.
+            LyricsFetcher.Result result = dev.netanel.lyricsplus.backend.LyricsCache.get(key);
+            boolean fromDisk = result != null;
+            if (!fromDisk) {
+                // Right after a track change the player may still report the previous length.
+                // Wait in small steps so lookups for skipped songs end at once and do not queue up.
+                for (int i = 0; i < 7; i++) {
+                    if (gen != generation || player == null) {
+                        return;
+                    }
+                    try {
+                        Thread.sleep(100);
+                    } catch (InterruptedException e) {
+                        return;
+                    }
+                }
+                if (gen != generation) {
+                    return;
+                }
+                String album = safe(player::getAlbum);
+                long durationSec;
+                try {
+                    durationSec = player.getDuration();
+                } catch (Exception e) {
+                    durationSec = 0;
+                }
+                result = fetcher.fetch(a, t, album, durationSec, () -> gen != generation);
             }
-            LyricsFetcher.Result result = fetcher.fetch(a, t, album, durationSec, () -> gen != generation);
             if (gen != generation) {
                 return; // song changed mid-fetch: don't cache a possibly cut-short result
             }
@@ -356,14 +378,25 @@ public final class LyricsEngine {
                 synchronized (cache) {
                     cache.put(key, result);
                 }
+                if (!fromDisk) {
+                    dev.netanel.lyricsplus.backend.LyricsCache.put(key, result);
+                }
             }
             synchronized (stateLock) {
                 if (gen != generation) {
                     return; // a different song is playing now
                 }
-                lines = result.lines();
-                estimated = result.estimated();
-                Status next = result.lines().isEmpty() ? Status.NOT_FOUND : Status.READY;
+                // A failed quiet retry must not wipe lyrics that already work.
+                boolean keepOld = result.failed() && lines != null && !lines.isEmpty();
+                // The first network failure is not "no lyrics": keep "Loading" until the first retry.
+                boolean firstFail = result.failed() && !retry && retryCount == 0;
+                if (!keepOld) {
+                    lines = result.lines();
+                    estimated = result.estimated();
+                }
+                Status next = keepOld ? status
+                        : firstFail ? Status.LOADING
+                        : (result.lines().isEmpty() ? Status.NOT_FOUND : Status.READY);
                 if (next != status) {
                     status = next;
                     statusChangedAt = System.currentTimeMillis(); // a quiet retry does not show the message again
