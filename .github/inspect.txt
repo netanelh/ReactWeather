@@ -43,3 +43,9 @@ c:net.minecraft.client.player.ClientInput
 net.minecraft.client.ClientClockManager
 net.minecraft.world.clock.ClockManager
 net.minecraft.world.level.Level
+net.minecraft.world.item.BowItem
+net.minecraft.world.level.ChunkPos
+net.minecraft.world.level.ClipContext
+net.minecraft.world.level.block.BedBlock
+net.minecraft.core.Holder
+net.minecraft.world.level.BlockAndTintGetter

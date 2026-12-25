@@ -11,6 +11,10 @@ import net.minecraft.world.entity.Entity;
 
 /** Things the navigator does before any task step: eat, fight back, wait out low health. */
 final class Safety {
+    /** Never eaten by the navigator: harmful, teleporting, or too valuable to use as plain food. */
+    private static final java.util.Set<String> BAD_FOOD = java.util.Set.of("rotten_flesh", "spider_eye", "pufferfish",
+        "poisonous_potato", "chorus_fruit", "golden_apple", "enchanted_golden_apple", "suspicious_stew");
+
     private static boolean eating;
     private static int prevSlot = -1;
     private static boolean lowHpPaused;
@@ -46,8 +50,7 @@ final class Safety {
             if (!wantEat || !p.getMainHandItem().has(DataComponents.FOOD)) { stopEating(); }
             else { com.natan.vortex.util.Keys.hold(mc.options.keyUse, true); return true; }
         } else if (wantEat) {
-            int slot = Inv.findHotbar(st -> st.has(DataComponents.FOOD) && !com.natan.vortex.util.Items2.id(st).equals("rotten_flesh")
-                && !com.natan.vortex.util.Items2.id(st).equals("spider_eye"));
+            int slot = Inv.findHotbar(st -> st.has(DataComponents.FOOD) && !BAD_FOOD.contains(com.natan.vortex.util.Items2.id(st)));
             if (slot != -1) {
                 Actions.releaseKeys();
                 prevSlot = Inv.selected();

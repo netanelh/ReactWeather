@@ -36,7 +36,9 @@ public class HoleFiller extends Module {
         }
     }
 
-    private boolean isHole(BlockPos p) {
+    /** A 1x1 hole: air for feet and head, a solid floor and solid blocks on all 4 sides. Also used by HoleEsp. */
+    public static boolean isHole(BlockPos p) {
+        var mc = net.minecraft.client.Minecraft.getInstance();
         if (!mc.level.getBlockState(p).isAir() || !mc.level.getBlockState(p.above()).isAir() || mc.level.getBlockState(p.below()).canBeReplaced()) return false;
         for (Direction d : Direction.Plane.HORIZONTAL) if (mc.level.getBlockState(p.relative(d)).canBeReplaced()) return false;
         return true;

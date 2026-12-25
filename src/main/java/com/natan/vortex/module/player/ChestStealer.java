@@ -24,6 +24,8 @@ public class ChestStealer extends Module {
     @Override
     public void onTick() {
         if (!inGame() || !(mc.gui.screen() instanceof ContainerScreen screen)) { lastScreen = null; return; }
+        // .indexchests / .fetch open chests to read them: don't loot them meanwhile.
+        if (com.natan.vortex.nav.Navigator.INSTANCE.process() instanceof com.natan.vortex.nav.process.ChestIndexProcess) return;
         if (screen != lastScreen) { lastScreen = screen; openTicks = 0; }
         if (openTicks++ < 3) return; // wait for the contents packet (else Auto Close fires on an "empty" chest)
         if (timer-- > 0) return;

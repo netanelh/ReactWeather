@@ -89,6 +89,8 @@ public interface Goal {
     /** Anywhere with open sky above (".surface"). */
     record Surface() implements Goal {
         public boolean isGoal(int px, int py, int pz) {
+            // An unloaded chunk's heightmap reads min Y: never call that "the surface".
+            if (!World.loaded(px, pz)) return false;
             var mc = net.minecraft.client.Minecraft.getInstance();
             // Heightmap test: works in every dimension and avoids light-engine reads off the main thread.
             return py >= mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, px, pz);

@@ -30,6 +30,9 @@ public abstract class CameraMixin {
     private float vortex$freeLookPitch1(float pitch) { return freeLook() == null ? pitch : freeLook().pitch(pitch); }
 
     private static com.natan.vortex.module.render.FreeLook freeLook() {
-        return VortexClient.modules == null ? null : VortexClient.modules.get(com.natan.vortex.module.render.FreeLook.class);
+        if (VortexClient.modules == null) return null;
+        // Freecam turns its own camera entity; FreeLook's stored angles would freeze the view.
+        if (VortexClient.modules.isActive(com.natan.vortex.module.render.Freecam.class)) return null;
+        return VortexClient.modules.get(com.natan.vortex.module.render.FreeLook.class);
     }
 }

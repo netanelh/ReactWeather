@@ -93,6 +93,8 @@ public final class NavMemory {
             boolean danger = false;
             // highest spot with 2 air above standable ground
             int top = mc.level.dimension() == net.minecraft.world.level.Level.NETHER ? Math.min(maxY - 2, 122) : maxY - 2; // below the nether roof
+            if (mc.level.dimension() != net.minecraft.world.level.Level.NETHER) // start just above the highest solid block
+                top = Math.min(top, mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, baseX + lx, baseZ + lz) + 1);
             for (int y = top; y > minY; y--) {
                 m.set(baseX + lx, y - 1, baseZ + lz);
                 BlockState floor = chunk.getBlockState(m);

@@ -339,6 +339,7 @@ public class ClickGuiScreen extends Screen {
         for (int i = hits.size() - 1; i >= 0; i--) {
             Hit h = hits.get(i);
             if (!h.contains(mx, my)) continue;
+            if (!(h.type == HitType.MODULE && button == 2) && h.type != HitType.BIND) binding = null;
             switch (h.type) {
                 case TITLE -> { if (button == 0) { draggingWindow = true; dragDX = mx - winX; dragDY = my - winY; } }
                 case CATEGORY -> { selectedCategory = h.category; showActive = false; search = ""; listScroll = 0; }

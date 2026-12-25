@@ -35,7 +35,8 @@ public class InventoryCleaner extends Module {
         for (int i = 9; i < 36; i++) {
             String id = Items2.id(inv.getItem(i));
             if (inv.getItem(i).isEmpty()) continue;
-            boolean junk = mobDrops.on() && JUNK.contains(id);
+            boolean junk = mobDrops.on() && JUNK.contains(id)
+                && !(id.endsWith("_seeds") && com.natan.vortex.nav.Navigator.INSTANCE.process() instanceof com.natan.vortex.nav.process.FarmProcess);
             if (!junk && stone.on() && STONE.contains(id) && stoneStacks > keepStone.i()) { junk = true; stoneStacks--; }
             if (!junk) continue;
             Inv.click(Inv.toMenuSlot(i), 1, ContainerInput.THROW);

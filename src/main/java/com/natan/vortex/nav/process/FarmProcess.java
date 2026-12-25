@@ -75,8 +75,9 @@ public class FarmProcess implements Process {
     @Override
     public void atGoal() {
         Minecraft mc = Minecraft.getInstance();
-        if (current == null) return;
+        if (current == null || pickupTicks > 0) return; // still collecting drops: never break the new seedling
         var state = mc.level.getBlockState(current);
+        if (!Crops.isMature(state)) { current = null; return; }
         replantBlock = state.getBlock();
         if (Actions.mine(current) || mc.level.getBlockState(current).isAir()) {
             harvested++;

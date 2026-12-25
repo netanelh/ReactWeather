@@ -32,7 +32,7 @@
 
 - **Combat:** KillAura (עם Predict), TriggerBot, AimAssist, BowAimbot, AutoClicker, Criticals, Reach, Hitboxes, Velocity, AutoTotem, AutoArmor, AutoWeapon, Surround, AutoTrap, AutoPearl, AutoGap
 - **Movement:** Flight, ElytraFly, BoatFly, Speed, LongJump, Sprint, NoFall, Step, Spider, Jesus, AirJump, HighJump, SafeWalk, Parkour, AutoWalk, Blink
-- **Render:** Fullbright, Xray, ESP, NoWeather, Radar, TargetHUD, DangerAlert, LightLevels, Session
+- **Render:** Fullbright, Xray, ESP, NoWeather, Radar, TargetHUD, DangerAlert, LightLevels, HoleESP, Session
 - **Player:** AutoEat, AutoTool, ChestStealer, AutoRespawn, AntiAFK, AutoFish, FastPlace, FastBreak, AutoReplenish, InvCleaner, AutoMend, MiddleClickPearl
 - **World:** Nuker, Scaffold, AutoFarm
 - **Pathing:** Navigator, AutoMine, FarmBot, Follow, Explore, Tunnel

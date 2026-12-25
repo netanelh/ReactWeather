@@ -146,6 +146,8 @@ public final class PathFinder {
         List<Candidate> out = new ArrayList<>(12);
         int x = n.x, y = n.y, z = n.z;
         boolean inWater = World.inWater(x, y, z);
+        // honey (and similar) floors cut jump height: no jumping moves from them
+        boolean canJump = World.state(x, y - 1, z).getBlock().getJumpFactor() >= 0.9f;
 
         for (int[] d : DIRS) {
             int nx = x + d[0], nz = z + d[1];
@@ -168,11 +170,11 @@ public final class PathFinder {
                 if (door(nx, y, nz) || door(nx, y + 1, nz) || door(x + d[0], y, z) || door(x + d[0], y + 1, z)
                         || door(x, y, z + d[1]) || door(x, y + 1, z + d[1])) continue;
                 if (World.standable(nx, y - 1, nz)) {
-                    out.add(new Candidate(nx, y, nz, walk * SQRT2 * (inWater ? 2 : 1), Step.Move.DIAGONAL, null, null));
+                    out.add(new Candidate(nx, y, nz, walk * SQRT2 * (inWater ? 2 : 1) + slow(nx, y, nz), Step.Move.DIAGONAL, null, null));
                 } else if (!inWater && World.passable(nx, y - 1, nz) && !World.inWater(nx, y - 1, nz)
                         && World.standable(nx, y - 2, nz)) {
                     // diagonal 1-block step down (hills): same cost shape as a straight 1-block descend
-                    out.add(new Candidate(nx, y - 1, nz, walk * SQRT2 + 1.2, Step.Move.DESCEND, null, null));
+                    out.add(new Candidate(nx, y - 1, nz, walk * SQRT2 + 1.2 + slow(nx, y - 1, nz), Step.Move.DESCEND, null, null));
                 }
                 continue;
             }
@@ -182,7 +184,7 @@ public final class PathFinder {
             double c1 = clear(nx, y, nz, br), c2 = c1 < 0 ? -1 : clear(nx, y + 1, nz, br);
             if (c1 >= 0 && c2 >= 0) {
                 if (World.standable(nx, y - 1, nz)) {
-                    out.add(new Candidate(nx, y, nz, walk + c1 + c2, Step.Move.WALK, br, null));
+                    out.add(new Candidate(nx, y, nz, walk + c1 + c2 + slow(nx, y, nz), Step.Move.WALK, br, null));
                 } else if (cfg.allowPlace() && cfg.throwaways() > 0 && World.replaceable(nx, y - 1, nz)
                     && !World.isLavaAt(nx, y - 2, nz)) {
                     // bridge: place a block under the next cell
@@ -191,7 +193,7 @@ public final class PathFinder {
             }
 
             // --- parkour: sprint-jump over a 1-2 block gap ---
-            if (cfg.parkour() && !inWater && World.standable(x, y - 1, z) && World.passable(x, y + 2, z)
+            if (cfg.parkour() && canJump && !inWater && World.standable(x, y - 1, z) && World.passable(x, y + 2, z)
                 && World.passable(nx, y, nz) && World.passable(nx, y + 1, nz) && World.passable(nx, y + 2, nz)
                 && !World.standable(nx, y - 1, nz) && !World.inWater(nx, y - 1, nz)) {
                 for (int gap = 2; gap <= 3; gap++) {
@@ -207,7 +209,7 @@ public final class PathFinder {
             }
 
             // --- step up one block ---
-            if (World.stepUp(nx, y, nz)) {
+            if (canJump && World.stepUp(nx, y, nz)) {
                 List<BlockPos> ub = new ArrayList<>(3);
                 double a = clear(x, y + 2, z, ub);
                 double b = a < 0 ? -1 : clear(nx, y + 1, nz, ub);
@@ -222,11 +224,11 @@ public final class PathFinder {
                     int fy = y - k;
                     if (fy < minY) break;
                     if (World.inWater(nx, fy, nz)) { // landing in water is always safe
-                        out.add(new Candidate(nx, fy, nz, walk + k * 1.2 + 2, Step.Move.DESCEND, null, null));
+                        out.add(new Candidate(nx, fy, nz, walk + k * 1.2 + 2 + slow(nx, fy, nz), Step.Move.DESCEND, null, null));
                         break;
                     }
                     if (World.standable(nx, fy - 1, nz)) {
-                        if (k <= cfg.maxFall()) out.add(new Candidate(nx, fy, nz, walk + k * 1.2, Step.Move.DESCEND, null, null));
+                        if (k <= cfg.maxFall()) out.add(new Candidate(nx, fy, nz, walk + k * 1.2 + slow(nx, fy, nz), Step.Move.DESCEND, null, null));
                         break;
                     }
                     if (!World.passable(nx, fy, nz)) break;
@@ -245,7 +247,7 @@ public final class PathFinder {
         if (World.isClimbable(x, y - 1, z))
             out.add(new Candidate(x, y - 1, z, 3, Step.Move.CLIMB, null, null));
 
-        if (cfg.allowPlace() && cfg.throwaways() > 0 && !inWater && World.standable(x, y - 1, z)) {
+        if (cfg.allowPlace() && cfg.throwaways() > 0 && canJump && !inWater && World.standable(x, y - 1, z)) {
             List<BlockPos> pb = new ArrayList<>(1);
             double c = clear(x, y + 2, z, pb);
             if (c >= 0) out.add(new Candidate(x, y + 1, z, 26 + c, Step.Move.PILLAR, pb, new BlockPos(x, y, z)));
@@ -260,4 +262,10 @@ public final class PathFinder {
     }
 
     private static boolean door(int x, int y, int z) { return World.isHandDoor(World.state(x, y, z)); }
+
+    /** Extra cost of walking onto a slow floor (soul sand, honey): the feet cell is (x,y,z), the floor is below it. */
+    private double slow(int x, int y, int z) {
+        float f = World.state(x, y - 1, z).getBlock().getSpeedFactor();
+        return f >= 1f ? 0 : walk * (1 / Math.max(0.2f, f) - 1);
+    }
 }

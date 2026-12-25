@@ -68,7 +68,7 @@ public final class ClientCommands {
     /** Names that are also vanilla (or common server plugin) commands: only reachable as ".name" or "/vortex name",
      *  so "/kill", "/tp", "/fill" etc. keep going to the server. */
     private static final Set<String> SHADOWED = Set.of("help", "stop", "kill", "clear", "fill", "tp", "locate", "seed",
-        "waypoint", "home", "sethome", "fly", "test");
+        "waypoint", "home", "sethome", "fly", "test", "g", "schem", "schematic", "friend");
 
     public static void register() {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, access) -> {
